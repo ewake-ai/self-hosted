@@ -108,8 +108,3 @@ resource "aws_secretsmanager_secret" "sso_connector" {
   name = "${local.ssm_path}/sso/${each.key}"
   tags = local.tags
 }
-
-resource "aws_secretsmanager_secret" "company_sso" {
-  name = "${local.ssm_path}/sso"
-  tags = local.tags
-}
