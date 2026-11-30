@@ -206,19 +206,19 @@ variable "app_image_tag" {
     error_message = "app_image_tag must not be empty; an empty string is almost always an unexpanded variable."
   }
 
-  # From 0.272.0 each release also pushes its tag to the three sidecar repositories, and
+  # From 0.273.0 each release also pushes its tag to the three sidecar repositories, and
   # the sidecars pin app_image_tag. An older tag has no sidecar images to pull. (From
   # 0.270.0 the bootstrap Lambda fills the secrets; an older image starts with no database
   # password.) A tag that is not a release version, such as a build of your own, is not
   # checked.
   #
-  # The number is the version as major * 1000000 + minor * 1000 + patch: 0.272.0 is 272000.
+  # The number is the version as major * 1000000 + minor * 1000 + patch: 0.273.0 is 273000.
   validation {
     condition = !can(regex("^ewake-v\\d+\\.\\d+\\.\\d+$", var.app_image_tag)) || sum([
       for index, part in regex("^ewake-v(\\d+)\\.(\\d+)\\.(\\d+)$", var.app_image_tag) :
       tonumber(part) * pow(1000, 2 - index)
-    ]) >= 272000
-    error_message = "This release needs app_image_tag ewake-v0.272.0 or later. From that version each release tags the sidecar images, which this deployment pins to app_image_tag. See UPGRADING.md."
+    ]) >= 273000
+    error_message = "This release needs app_image_tag ewake-v0.273.0 or later. From that version each release tags the sidecar images, which this deployment pins to app_image_tag. See UPGRADING.md."
   }
 }
 

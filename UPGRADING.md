@@ -12,7 +12,7 @@ continue. Contact Ewake if the plan does.
 
 ## The sidecars now follow app_image_tag
 
-No action. It needs `app_image_tag = "ewake-v0.272.0"` or later. The plan
+No action. It needs `app_image_tag = "ewake-v0.273.0"` or later. The plan
 refuses an older one, because older releases did not tag the sidecar images.
 
 The Dex, log-clustering and CloudWatch MCP sidecars used to run Ewake's `:latest`
