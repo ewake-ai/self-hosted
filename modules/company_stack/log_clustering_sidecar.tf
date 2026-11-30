@@ -7,7 +7,7 @@ locals {
   # templates.
   log_clustering_sidecar_containers = [{
     name      = "log-clustering"
-    image     = "${var.ecr_repository_urls["log-clustering-sidecar"]}:latest"
+    image     = "${var.ecr_repository_urls["log-clustering-sidecar"]}:${var.sidecar_image_tag}"
     essential = false
     restartPolicy = {
       enabled              = true

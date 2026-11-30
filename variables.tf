@@ -206,17 +206,19 @@ variable "app_image_tag" {
     error_message = "app_image_tag must not be empty; an empty string is almost always an unexpanded variable."
   }
 
-  # From this version the bootstrap Lambda fills the secrets and each Lambda reads its own
-  # at cold start. An older image would start with no database password. A tag that is not
-  # a release version, such as a build of your own, is not checked.
+  # From 0.272.0 each release also pushes its tag to the three sidecar repositories, and
+  # the sidecars pin app_image_tag. An older tag has no sidecar images to pull. (From
+  # 0.270.0 the bootstrap Lambda fills the secrets; an older image starts with no database
+  # password.) A tag that is not a release version, such as a build of your own, is not
+  # checked.
   #
-  # The number is the version as major * 1000000 + minor * 1000 + patch: 0.270.0 is 270000.
+  # The number is the version as major * 1000000 + minor * 1000 + patch: 0.272.0 is 272000.
   validation {
     condition = !can(regex("^ewake-v\\d+\\.\\d+\\.\\d+$", var.app_image_tag)) || sum([
       for index, part in regex("^ewake-v(\\d+)\\.(\\d+)\\.(\\d+)$", var.app_image_tag) :
       tonumber(part) * pow(1000, 2 - index)
-    ]) >= 270000
-    error_message = "This release needs app_image_tag ewake-v0.270.0 or later. From that version the application reads its secrets from Secrets Manager, so that terraform state holds none. See UPGRADING.md."
+    ]) >= 272000
+    error_message = "This release needs app_image_tag ewake-v0.272.0 or later. From that version each release tags the sidecar images, which this deployment pins to app_image_tag. See UPGRADING.md."
   }
 }
 
@@ -415,8 +417,8 @@ locals {
   # Only reactive is left: the scheduled Lambdas are folded
   # into the single ewake-lambdas bundle below and deleted their per-Lambda
   # ECR repos, so pinning them here would resolve to tags CI no longer moves.
-  # rds-bootstrap and log-clustering are NOT here — they are pinned to :latest
-  # in their own tf files (Ewake CI only publishes them under :latest).
+  # rds-bootstrap is NOT here: bootstrap_lambda.tf pins it to app_image_tag. The
+  # sidecars are not Lambdas: company_stack pins them through sidecar_image_tag.
   lambda_names = toset([
     "reactive",
   ])

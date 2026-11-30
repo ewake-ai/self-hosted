@@ -10,6 +10,24 @@ Always run `terraform plan` first and read it. Anything that destroys or
 replaces RDS, the Neo4j volume or the load balancer needs attention before you
 continue. Contact Ewake if the plan does.
 
+## The sidecars now follow app_image_tag
+
+No action. It needs `app_image_tag = "ewake-v0.272.0"` or later. The plan
+refuses an older one, because older releases did not tag the sidecar images.
+
+The Dex, log-clustering and CloudWatch MCP sidecars used to run Ewake's `:latest`
+tag. That tag moves with Ewake's own builds before they are released, so a
+restart of the dashboard could pick up a sidecar that no release contains. They
+now run the build of the release that `app_image_tag` names.
+
+The plan shows the sidecar images in the dashboard task definition change from
+`:latest` to your `app_image_tag`. The apply replaces that task definition for
+the new version anyway, so this adds no restart.
+
+Moving `app_image_tag` back to an older release now moves Dex back too. Dex runs
+its storage migrations at boot and they have no down path, so read the release
+notes before you move back.
+
 ## One-time: secret values leave the Terraform state
 
 Applies to any deployment first applied before this release. One apply, no

@@ -238,6 +238,12 @@ variable "ecr_repository_urls" {
   type = map(string)
 }
 
+variable "sidecar_image_tag" {
+  description = "ECR tag of the Dex, log-clustering and CloudWatch MCP sidecar images. The root passes app_image_tag, so the sidecars move with the server. Ewake's :latest moves with Ewake's pre-release builds."
+  type        = string
+  nullable    = false
+}
+
 variable "reactive_service_image_uri" {
   description = "Fully-qualified image for the reactive ECS service, tagged with this deployment's channel. Distinct from lambdas/variables.tf's reactive_image_uri, which is the reactive Lambda. Only a brand-new deployment ever boots on it — CI owns the tag from the first deploy on."
   type        = string
