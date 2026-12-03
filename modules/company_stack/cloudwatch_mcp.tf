@@ -13,7 +13,7 @@ locals {
 
   cloudwatch_mcp_containers = local.cloudwatch_mcp_enabled ? [{
     name      = "cloudwatch-mcp"
-    image     = "${var.ecr_repository_urls["cloudwatch-mcp"]}:latest"
+    image     = "${var.ecr_repository_urls["cloudwatch-mcp"]}:${var.sidecar_image_tag}"
     essential = false
     restartPolicy = {
       enabled              = true

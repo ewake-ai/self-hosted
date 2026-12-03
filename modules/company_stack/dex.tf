@@ -41,7 +41,7 @@ locals {
 
   dex_containers = length(var.company.sso_connectors) > 0 ? [{
     name  = "dex"
-    image = "${var.ecr_repository_urls["dex-sidecar"]}:latest"
+    image = "${var.ecr_repository_urls["dex-sidecar"]}:${var.sidecar_image_tag}"
     # Dex being down breaks new logins but not the dashboard for anyone already holding
     # a session, so it must not take the task down with it.
     essential = false

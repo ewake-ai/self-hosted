@@ -155,7 +155,7 @@ company = {
   sso_connectors = ["google"]
 }
 
-app_image_tag  = "ewake-v0.270.0"
+app_image_tag  = "ewake-v0.273.0"
 root_domain    = "ewake.example.com"
 hosted_zone_id = "Z0123456789ABCDEFGHIJ"
 azs            = ["eu-west-3a", "eu-west-3b"]
@@ -877,8 +877,9 @@ terraform apply
 The apply runs database migrations first, then rolls the service. Both are
 skipped when the image tag has not changed.
 
-`app_image_tag` pins the server, its migrations and every Lambda, so the
-deployment moves as one version. It does not pin the sidecars.
+`app_image_tag` pins the server, its migrations, every Lambda and the sidecars
+(Dex, log clustering and the CloudWatch MCP server), so the deployment moves as
+one version.
 
 Read [UPGRADING.md](UPGRADING.md) before upgrading an existing deployment, and
 always read the plan before applying.
