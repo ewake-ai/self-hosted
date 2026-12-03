@@ -12,8 +12,15 @@ continue. Contact Ewake if the plan does.
 
 ## The sidecars now follow app_image_tag
 
-No action. It needs `app_image_tag = "ewake-v0.273.0"` or later. The plan
-refuses an older one, because older releases did not tag the sidecar images.
+Set `app_image_tag = "ewake-v0.273.0"` or later before you run `terraform plan`.
+The plan refuses an older release tag, because older releases did not tag the
+sidecar images. A deployment that is already on `ewake-v0.273.0` or later needs no
+other action.
+
+A tag that is not a release tag (not `ewake-vX.Y.Z`) skips this check. Such a tag
+must exist in the Dex, log-clustering and CloudWatch MCP repositories, as well as
+in the application repositories. If the Dex image is missing, the dashboard stays
+up, but Dex does not start and new SSO logins fail.
 
 The Dex, log-clustering and CloudWatch MCP sidecars used to run Ewake's `:latest`
 tag. That tag moves with Ewake's own builds before they are released, so a
