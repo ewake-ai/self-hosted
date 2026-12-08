@@ -54,6 +54,9 @@ locals {
         }
       }
     ],
+    # A default, so your value stays: the task and the Lambdas read the secret at their start,
+    # and a secret with no value would stop them.
+    [for secret in aws_secretsmanager_secret.telemetry : { arn = secret.arn, text = { default = "{}" } }],
     [
       for id in var.company.sso_connectors : {
         arn  = aws_secretsmanager_secret.sso_connector[id].arn

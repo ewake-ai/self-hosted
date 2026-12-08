@@ -18,6 +18,17 @@ data "aws_secretsmanager_secret" "langsmith" {
   name  = "langsmith"
 }
 
+# The HTTP headers of each telemetry destination, by its name: the credentials that Ewake gives
+# you for its gateway, and those of a destination of your own. It holds `{}` until you fill it,
+# so a deployment with no credentials still starts.
+resource "aws_secretsmanager_secret" "telemetry" {
+  count = local.is_byoc ? 1 : 0
+
+  name        = "${local.ssm_path}/telemetry"
+  description = "HTTP headers of each destination of telemetry_destinations, by its name. For example {\"ewake\": {\"authorization\": \"Basic ...\"}}."
+  tags        = local.tags
+}
+
 # JWT_SECRET signs the sessions. DEX_CLIENT_SECRET is reactive's OIDC client secret against its
 # own Dex sidecar. ORCHESTRATOR_SECRET authenticates the Lambda's calls to its own reactive
 # server. ADMIN_PASSWORD is the password signed in with where there is no SSO connector: the

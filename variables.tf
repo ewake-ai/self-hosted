@@ -495,6 +495,19 @@ variable "llm_models" {
   }
 }
 
+variable "telemetry_destinations" {
+  description = "Where this deployment sends metrics about itself: a list of OTLP/HTTP endpoints. `metrics` lists the scopes that the destination gets: \"system\" (the health of the processes), \"usage\" (model calls, tools, runs and the outcome of the alerts), both, or none. The default names the Ewake endpoint with no scope, so nothing is sent until you add one. README, \"Telemetry\", lists each metric with its scope. Needs ewake-v0.274.0 or later: an older application ignores the setting."
+  type = list(object({
+    name     = string
+    endpoint = string
+    metrics  = optional(list(string), [])
+  }))
+  default = [
+    { name = "ewake", endpoint = "https://telemetry.ewake.ai", metrics = [] },
+  ]
+  nullable = false
+}
+
 variable "container_insights" {
   description = "Send ECS Container Insights metrics for this cluster. Off by default: it is billed per metric series and nothing in this deployment reads it. Per-task CPU and memory stay available for free under the AWS/ECS namespace either way. Turn it on if you want the per-container breakdown in the ECS console."
   type        = bool

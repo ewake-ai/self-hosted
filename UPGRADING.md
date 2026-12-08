@@ -10,6 +10,55 @@ Always run `terraform plan` first and read it. Anything that destroys or
 replaces RDS, the Neo4j volume or the load balancer needs attention before you
 continue. Contact Ewake if the plan does.
 
+## Telemetry: nothing is sent unless you turn it on
+
+Applies to every deployment. One apply, no manual step.
+
+This release can send metrics about the deployment to Ewake. It is off by
+default, and an upgrade does not turn it on.
+
+What the plan shows:
+
+- One new secret, `ewake/<tenant_name>/<company.name>/telemetry`. The install
+  writes `{}` in it.
+- The step of the install that fills the secrets runs again
+  (`aws_lambda_invocation.secret_values`). It fills only the new secret and
+  changes no other value.
+- Two new values on the dashboard task and on the Lambdas:
+  `TELEMETRY_DESTINATIONS`, and a reference to that secret as
+  `TELEMETRY_HEADERS`. The first one names `https://telemetry.ewake.ai` with an
+  empty `metrics` list.
+
+What it sends: nothing. With an empty `metrics` list the application starts no
+export and opens no connection to that address. An application older than
+`ewake-v0.274.0` ignores both values.
+
+If you want no telemetry setting in the deployment at all, set
+`telemetry_destinations = []`. The plan then adds only the secret and the run
+that fills it.
+
+To turn it on, you choose one or both of two groups:
+
+- `system`: 13 metrics about the health of the processes, such as whether a
+  process runs, HTTP status classes, queue wait, database reachability and
+  memory.
+- `usage`: 11 metrics about the agent's work, such as counts and durations of
+  model calls, tool calls and runs, the count of alerts by verdict, and the
+  count of votes on an answer.
+
+Each metric is a number with labels from fixed lists. No log line, prompt,
+alert, model text or name from your systems is sent. README → "Telemetry" lists
+every metric with its labels and the values that each label can take, and has
+the steps to turn it on.
+
+### Upgrading with a group turned on
+
+A later version of the application can add a metric to a group that you send.
+The release notes of this repository name each new metric, and the table in
+README → "Telemetry" changes in the same tag. Read the table of the tag you move
+to before you apply. If you do not want the new metric, remove its group from
+`metrics` before the upgrade.
+
 ## The sidecars now follow app_image_tag
 
 Set `app_image_tag = "ewake-v0.273.0"` or later before you run `terraform plan`.

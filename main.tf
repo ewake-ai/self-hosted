@@ -51,6 +51,7 @@ module "company" {
   reactive_lambda_memory_mb  = var.reactive_lambda_memory_mb
   scheduled_lambda_memory_mb = var.scheduled_lambda_memory_mb
   llm_models                 = var.llm_models
+  telemetry_destinations     = var.telemetry_destinations
 
   depends_on = [
     aws_db_instance.this,
