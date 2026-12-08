@@ -169,7 +169,7 @@ azs = ["eu-west-3a", "eu-west-3b"]
 # sends nothing: the Ewake entry has no scope. Put "system", "usage" or both in
 # `metrics` to send that group to Ewake. To read the same metrics yourself, add
 # an OTLP/HTTP endpoint of your own. See README → "Telemetry" for the list of
-# metrics and the credentials. Needs ewake-v0.274.0+.
+# metrics, the credentials and the application version that it needs.
 # telemetry_destinations = [
 #   { name = "ewake", endpoint = "https://telemetry.ewake.ai", metrics = [] },
 #   # { name = "ours", endpoint = "http://otel-collector.internal:4318", metrics = ["system", "usage"] },

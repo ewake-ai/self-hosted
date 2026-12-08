@@ -24,18 +24,18 @@ What the plan shows:
 - The step of the install that fills the secrets runs again
   (`aws_lambda_invocation.secret_values`). It fills only the new secret and
   changes no other value.
-- Two new values on the dashboard task and on the Lambdas:
-  `TELEMETRY_DESTINATIONS`, and a reference to that secret as
-  `TELEMETRY_HEADERS`. The first one names `https://telemetry.ewake.ai` with an
-  empty `metrics` list.
 
-What it sends: nothing. With an empty `metrics` list the application starts no
-export and opens no connection to that address. An application older than
-`ewake-v0.274.0` ignores both values.
+The plan changes no task definition and no Lambda, so nothing starts again.
+The default of `telemetry_destinations` names `https://telemetry.ewake.ai` with
+an empty `metrics` list, and an entry with an empty list never reaches the
+application.
 
-If you want no telemetry setting in the deployment at all, set
-`telemetry_destinations = []`. The plan then adds only the secret and the run
-that fills it.
+What it sends: nothing. The application gets no telemetry setting, so it starts
+no export and opens no connection to that address.
+
+The plan adds the settings to the dashboard task and to the Lambdas only when
+you put a group in `metrics`. That needs `app_image_tag` `ewake-v0.274.0` or
+later: an older application ignores the settings.
 
 To turn it on, you choose one or both of two groups:
 

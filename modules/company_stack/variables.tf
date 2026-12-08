@@ -287,23 +287,13 @@ variable "deployment_mode" {
 }
 
 variable "telemetry_destinations" {
-  description = "Where this deployment sends its telemetry: a list of OTLP/HTTP endpoints. `metrics` lists the scopes of the metrics that the destination gets: `system` (the health of the processes), `usage` (model calls, tools, runs and the outcome of the alerts), both, or none. Empty sends nothing, and so does a list where no entry has a scope. README, \"Telemetry\", lists each metric with its scope."
+  description = "OTLP destinations of the telemetry; see telemetry_destinations at the root."
   type = list(object({
     name     = string
     endpoint = string
     metrics  = optional(list(string), [])
   }))
-  default = []
-
-  validation {
-    condition     = alltrue([for destination in var.telemetry_destinations : alltrue([for scope in destination.metrics : contains(["system", "usage"], scope)])])
-    error_message = "A scope of `metrics` is \"system\" or \"usage\"."
-  }
-
-  validation {
-    condition     = length(distinct(var.telemetry_destinations[*].name)) == length(var.telemetry_destinations)
-    error_message = "Two destinations have the same name. The name joins a destination to its headers."
-  }
+  nullable = false
 }
 
 locals {
@@ -333,14 +323,15 @@ locals {
   # and only this value moves — the dashboard stays on the private host.
   public_inbound_base_url = coalesce(var.public_inbound_base_url, local.company_base_url)
 
-  # The reactive server and both Lambda modules read the same list. Absent when the list is
-  # empty, which the code reads as nothing to send.
-  telemetry_env = length(var.telemetry_destinations) > 0 ? {
-    TELEMETRY_DESTINATIONS = jsonencode(var.telemetry_destinations)
+  # A destination with no scope gets nothing, so it reaches no runtime. An upgrade that keeps
+  # the default then changes no task definition and no Lambda.
+  telemetry_active = [for destination in var.telemetry_destinations : destination if length(destination.metrics) > 0]
+
+  telemetry_env = length(local.telemetry_active) > 0 ? {
+    TELEMETRY_DESTINATIONS = jsonencode(local.telemetry_active)
   } : {}
-  # A reference in the format of the ECS valueFrom, for the task and for the Lambdas. Only with
-  # a destination: a runtime with nothing to send has no header to read.
-  telemetry_secret_env = length(var.telemetry_destinations) > 0 && local.is_byoc ? {
+  # A reference in the format of the ECS valueFrom, for the task and for the Lambdas.
+  telemetry_secret_env = length(local.telemetry_active) > 0 && local.is_byoc ? {
     TELEMETRY_HEADERS = one(aws_secretsmanager_secret.telemetry[*].arn)
   } : {}
 

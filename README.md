@@ -924,7 +924,20 @@ in CloudWatch Logs:
 Telemetry is on  {"destinations":[{"name":"ewake","endpoint":"https://telemetry.ewake.ai","metrics":["system","usage"]}]}
 ```
 
-To stop, set `metrics = []` and apply.
+To stop, set `metrics = []` and apply. The apply removes the telemetry settings
+from the dashboard task and from the Lambdas. An entry with an empty `metrics`
+list never reaches the application.
+
+When only the secret changes, for example when Ewake gives you new credentials,
+no apply runs and nothing starts again. Write the new value as in step 3, then
+start the dashboard task again:
+
+```sh
+aws ecs update-service \
+  --cluster <tenant_name> --service <company.name> --force-new-deployment
+```
+
+Each Lambda reads the new value at its next cold start.
 
 #### Read the same metrics yourself
 

@@ -27,6 +27,11 @@ resource "aws_secretsmanager_secret" "telemetry" {
   name        = "${local.ssm_path}/telemetry"
   description = "HTTP headers of each destination of telemetry_destinations, by its name. For example {\"ewake\": {\"authorization\": \"Basic ...\"}}."
   tags        = local.tags
+
+  lifecycle {
+    # As for `app` below: the task definition reads this ARN, so a wording change must not be a diff.
+    ignore_changes = [description]
+  }
 }
 
 # JWT_SECRET signs the sessions. DEX_CLIENT_SECRET is reactive's OIDC client secret against its
