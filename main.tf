@@ -1,9 +1,16 @@
 # Single instantiation of company_stack for this deployment.
 
+locals {
+  # The module knows one list. The deprecated settings build the same list: domain is its first entry.
+  allowed_domains = var.company.allowed_domains != null ? var.company.allowed_domains : concat(
+    [var.company.domain], var.company.allowed_email_domains
+  )
+}
+
 module "company" {
   source = "./modules/company_stack"
 
-  company = var.company
+  company = merge(var.company, { allowed_domains = local.allowed_domains })
 
   project_name    = "ewake"
   deployment_mode = "byoc"

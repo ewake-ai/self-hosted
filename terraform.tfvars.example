@@ -7,7 +7,11 @@ tenant_name = "yourcompany"
 company = {
   name      = "yourcompany"
   public_id = "yourcompany"
-  domain    = "yourcompany.com"
+
+  # Email domains whose users may sign in with SSO, your own domain first. The first
+  # person from one of them to sign in becomes the admin, so never list a public domain
+  # such as gmail.com. See README → "Configure SSO".
+  allowed_domains = ["yourcompany.com"]
 
   # SSO providers for login. Register the redirect URI
   # https://<name>.<root_domain>/sso/callback with each, then write the connector
@@ -23,10 +27,6 @@ company = {
   # Keep the username and password form next to the SSO buttons, for the admin
   # password above. Without a connector the form is always shown.
   # password_login = true
-
-  # Email domains, besides `domain`, whose users may sign in with SSO. They sign
-  # in as members and never become admin. See README → "Configure SSO".
-  # allowed_email_domains = ["example-subsidiary.com"]
 
   # Send a trace of every agent run to your own Braintrust project. The key is a
   # plain-string secret in this account's Secrets Manager. See README → "Agent

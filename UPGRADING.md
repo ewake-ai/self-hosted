@@ -10,6 +10,39 @@ Always run `terraform plan` first and read it. Anything that destroys or
 replaces RDS, the Neo4j volume or the load balancer needs attention before you
 continue. Contact Ewake if the plan does.
 
+## One list of email domains: allowed_domains
+
+**Move to this version before you set `app_image_tag` to `ewake-v0.274.0` or
+later.** From that version the dashboard reads the new variable `ALLOWED_DOMAINS`
+and does not start without it. An earlier version of this repository does not set
+it.
+
+You do not have to change `terraform.tfvars` for this upgrade. `company.domain` and
+`company.allowed_email_domains` still work. A later major version removes them, so
+replace them when you can:
+
+```hcl
+company = {
+  # Before:
+  #   domain                = "yourcompany.com"
+  #   allowed_email_domains = ["example-subsidiary.com"]
+  allowed_domains = ["yourcompany.com", "example-subsidiary.com"]
+}
+```
+
+Put the value of `domain` first. Then this change alone gives an empty plan. Set one
+form and not both: the plan refuses both.
+
+The plan of the upgrade shows `ALLOWED_DOMAINS` added to the dashboard task
+definition and to the agent Lambda. The apply restarts the dashboard once. The old
+variables stay, so you can move `app_image_tag` back to an older version.
+
+**The rule for the first admin changes with `ewake-v0.274.0`.** The first person who
+signs in with SSO becomes the admin, on any domain of the list. Before, only a
+person of `company.domain` could. A deployment that already has users keeps their
+roles. On a deployment with no users yet, check that you trust each domain of the
+list.
+
 ## The sidecars now follow app_image_tag
 
 Set `app_image_tag = "ewake-v0.273.0"` or later before you run `terraform plan`.
