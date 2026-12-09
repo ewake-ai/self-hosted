@@ -21,14 +21,18 @@ resource "aws_lambda_invocation" "seed_company" {
     admin_secret_arn = aws_secretsmanager_secret.app[0].arn
     company = {
       name      = var.company.name
-      domain    = var.company.allowed_domains[0]
       public_id = var.company.public_id
     }
   })
 
-  # CREATE_ONLY like bootstrap_db: it fires on create, and a taint re-runs it. A re-run only
-  # re-checks the password — it keeps an existing company row, so a renamed company or a
-  # changed domain needs that row updated separately.
+  # CREATE_ONLY like bootstrap_db: it fires on create, and a taint re-runs it. A re-run
+  # re-checks the password and keeps an existing company row, so a renamed company needs that
+  # row updated separately.
+  lifecycle {
+    # A changed input replaces the invocation, which would seed a deployment that already runs.
+    ignore_changes = [input]
+  }
+
   depends_on = [
     terraform_data.db_migrate,
     # The secret alone does not order against its value, and this reads ADMIN_PASSWORD.

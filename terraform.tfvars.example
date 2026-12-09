@@ -8,8 +8,8 @@ company = {
   name      = "yourcompany"
   public_id = "yourcompany"
 
-  # Email domains whose users may sign in with SSO, your own domain first. The first
-  # person from one of them to sign in becomes the admin, so never list a public domain
+  # Email domains whose users may sign in with SSO, in any order. The first person
+  # from one of them to sign in becomes the admin, so never list a public domain
   # such as gmail.com. See README → "Configure SSO".
   allowed_domains = ["yourcompany.com"]
 
@@ -55,7 +55,7 @@ company = {
 # Check the release notes for the version you want and set it here. Ewake keeps
 # a limited number of builds, so a tag named here goes away eventually — a fresh
 # install should name a recent one rather than copying this line unchanged.
-app_image_tag = "ewake-v0.273.0"
+app_image_tag = "ewake-v0.275.0"
 
 root_domain    = "ewake.yourcompany.com"
 hosted_zone_id = "Z0123456789ABCDEFGHIJ"

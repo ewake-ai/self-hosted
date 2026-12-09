@@ -13,7 +13,7 @@ variable "company" {
     sso_connectors = optional(list(string), [])
     # Keeps the password form next to the SSO connectors. Without connectors it is always on.
     password_login = optional(bool, false)
-    # Email domains whose users may sign in with SSO, the company's own domain first.
+    # Email domains whose users may sign in with SSO, in any order.
     allowed_domains = list(string)
     # The customer's own Braintrust, where agent traces go. The key is a plain-string secret the
     # customer creates. app_url is the data plane API URL, only when the SDK must reach it alone.

@@ -10,6 +10,32 @@ Always run `terraform plan` first and read it. Anything that destroys or
 replaces RDS, the Neo4j volume or the load balancer needs attention before you
 continue. Contact Ewake if the plan does.
 
+## The old email domain settings are gone
+
+Before you move to this version:
+
+1. Run the version that added `company.allowed_domains`, with `app_image_tag`
+   `ewake-v0.274.0` or later. The section below has the steps.
+2. In `terraform.tfvars`, replace `company.domain` and
+   `company.allowed_email_domains` with `company.allowed_domains`. Terraform ignores
+   a setting that it does not know, so a domain that is only in
+   `allowed_email_domains` can no longer sign in.
+3. Set `app_image_tag` to `ewake-v0.275.0` or later. The plan refuses an older
+   release.
+
+**Do not skip `ewake-v0.275.0`.** The release after it drops a database column that
+each version before `ewake-v0.275.0` reads. If you go directly to that release, the
+dashboard that is still running fails while the upgrade runs, and you cannot move
+back.
+
+The plan shows the dashboard task definition without `COMPANY_DOMAIN` and
+`ALLOWED_EMAIL_DOMAINS`, and the agent Lambda without `COMPANY_DOMAIN` and
+`ALLOWED_DOMAINS`. The apply restarts the dashboard once. The seed does not run
+again.
+
+After this upgrade, do not move `app_image_tag` back to a version before
+`ewake-v0.275.0`.
+
 ## One list of email domains: allowed_domains
 
 **Move to this version before you set `app_image_tag` to `ewake-v0.274.0` or

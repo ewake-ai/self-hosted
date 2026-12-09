@@ -1,8 +1,7 @@
 variable "company" {
   type = object({
-    name            = string
-    public_id       = string
-    allowed_domains = list(string)
+    name      = string
+    public_id = string
     features = object({
       elasticsearch        = bool
       langsmith            = bool

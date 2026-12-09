@@ -51,17 +51,14 @@ resource "aws_lambda_function" "reactive_processor" {
         # from it, so it names the value it reads.
         DASHBOARD_BASE_URL = var.company_base_url
         # --disable-warning=DEP0040: see scheduled/locals.tf for rationale.
-        NODE_OPTIONS    = "--enable-source-maps --disable-warning=DEP0040"
-        CLIENT          = var.company.name
-        TENANT          = var.tenant_name
-        ALLOWED_DOMAINS = join(",", var.company.allowed_domains)
-        # An image older than ewake-v0.274.0 reads this one.
-        COMPANY_DOMAIN = var.company.allowed_domains[0]
-        DD_SERVICE     = "reactive-lambda"
-        POSTGRES_HOST  = var.rds_endpoint
-        POSTGRES_PORT  = tostring(var.rds_port)
-        POSTGRES_DB    = var.company.public_id
-        POSTGRES_USER  = "${var.company.name}_app"
+        NODE_OPTIONS  = "--enable-source-maps --disable-warning=DEP0040"
+        CLIENT        = var.company.name
+        TENANT        = var.tenant_name
+        DD_SERVICE    = "reactive-lambda"
+        POSTGRES_HOST = var.rds_endpoint
+        POSTGRES_PORT = tostring(var.rds_port)
+        POSTGRES_DB   = var.company.public_id
+        POSTGRES_USER = "${var.company.name}_app"
         # Above the Lambda default of 2 — the agent loop drains background tasks
         # concurrently with agent storage. The connection budget is shared across all runtimes.
         POSTGRES_POOL_MAX = "5"
