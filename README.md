@@ -888,7 +888,7 @@ The metrics come in two groups, and you choose each one:
 
 #### Turn it on
 
-It needs `app_image_tag` `ewake-v0.274.0` or later. An older application
+It needs `app_image_tag` `ewake-v1.0.0` or later. An older application
 ignores the setting.
 
 1. Ask Ewake for the credentials of your deployment. Ewake sends you one JSON

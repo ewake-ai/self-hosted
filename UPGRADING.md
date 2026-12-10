@@ -34,7 +34,7 @@ What it sends: nothing. The application gets no telemetry setting, so it starts
 no export and opens no connection to that address.
 
 The plan adds the settings to the dashboard task and to the Lambdas only when
-you put a group in `metrics`. That needs `app_image_tag` `ewake-v0.274.0` or
+you put a group in `metrics`. That needs `app_image_tag` `ewake-v1.0.0` or
 later: an older application ignores the settings.
 
 To turn it on, you choose one or both of two groups:
