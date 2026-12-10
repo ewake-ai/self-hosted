@@ -220,6 +220,17 @@ variable "app_image_tag" {
     ]) >= 273000
     error_message = "This release needs app_image_tag ewake-v0.273.0 or later. From that version each release tags the sidecar images, which this deployment pins to app_image_tag. See UPGRADING.md."
   }
+
+  # From 1.0.0 the dashboard serves the CloudWatch MCP sidecar config at
+  # /api/v1/integrations/cloudwatch/mcp-config, which the sidecar now reads. An older
+  # dashboard answers 404 there, and the sidecar exits. Same number format as above.
+  validation {
+    condition = !can(regex("^ewake-v\\d+\\.\\d+\\.\\d+$", var.app_image_tag)) || sum([
+      for index, part in regex("^ewake-v(\\d+)\\.(\\d+)\\.(\\d+)$", var.app_image_tag) :
+      tonumber(part) * pow(1000, 2 - index)
+    ]) >= 1000000
+    error_message = "This release needs app_image_tag ewake-v1.0.0 or later. From that version the dashboard serves the config route that the CloudWatch MCP sidecar reads. See UPGRADING.md."
+  }
 }
 
 # Optional. Leave all three unset to connect GitHub with a personal access token instead.
