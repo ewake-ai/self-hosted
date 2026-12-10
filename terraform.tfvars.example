@@ -165,6 +165,16 @@ azs = ["eu-west-3a", "eu-west-3b"]
 # subnets is unrestricted; set true in an existing VPC that has none.
 # vpc_interface_endpoints = false
 #
+# Metrics that the deployment sends about itself. This is the default, and it
+# sends nothing: the Ewake entry has no scope. Put "system", "usage" or both in
+# `metrics` to send that group to Ewake. To read the same metrics yourself, add
+# an OTLP/HTTP endpoint of your own. See README → "Telemetry" for the list of
+# metrics, the credentials and the application version that it needs.
+# telemetry_destinations = [
+#   { name = "ewake", endpoint = "https://telemetry.ewake.ai", metrics = [] },
+#   # { name = "ours", endpoint = "http://otel-collector.internal:4318", metrics = ["system", "usage"] },
+# ]
+#
 # Only if your account's Lambda memory quota is still the 3008 MB a new AWS
 # account starts with. The default is the 10240 maximum, and an apply against a
 # capped account fails naming the ceiling. See README → "Lambda memory quota".

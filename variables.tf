@@ -495,6 +495,39 @@ variable "llm_models" {
   }
 }
 
+variable "telemetry_destinations" {
+  description = "Where this deployment sends metrics about itself: a list of OTLP/HTTP endpoints. `metrics` lists the scopes that the destination gets: \"system\" (the health of the processes), \"usage\" (model calls, tools, runs and the outcome of the alerts), both, or none. The default names the Ewake endpoint with no scope, so nothing is sent until you add one. README, \"Telemetry\", lists each metric with its scope and the application version that it needs."
+  type = list(object({
+    name     = string
+    endpoint = string
+    metrics  = optional(list(string), [])
+  }))
+  default = [
+    { name = "ewake", endpoint = "https://telemetry.ewake.ai", metrics = [] },
+  ]
+  nullable = false
+
+  validation {
+    condition     = alltrue([for destination in var.telemetry_destinations : alltrue([for scope in destination.metrics : contains(["system", "usage"], scope)])])
+    error_message = "A scope of `metrics` is \"system\" or \"usage\"."
+  }
+
+  validation {
+    condition     = length(distinct(var.telemetry_destinations[*].name)) == length(var.telemetry_destinations)
+    error_message = "Two destinations have the same name. The name joins a destination to its headers."
+  }
+
+  validation {
+    condition     = alltrue([for destination in var.telemetry_destinations : can(regex("^[a-z0-9_-]+$", destination.name))])
+    error_message = "A name is lower case letters, digits, - or _. It is the key of the destination in the telemetry secret."
+  }
+
+  validation {
+    condition     = alltrue([for destination in var.telemetry_destinations : can(regex("^https?://", destination.endpoint))])
+    error_message = "An endpoint starts with http:// or https://."
+  }
+}
+
 variable "container_insights" {
   description = "Send ECS Container Insights metrics for this cluster. Off by default: it is billed per metric series and nothing in this deployment reads it. Per-task CPU and memory stay available for free under the AWS/ECS namespace either way. Turn it on if you want the per-container breakdown in the ECS console."
   type        = bool

@@ -484,6 +484,7 @@ terraform state pull | grep -cF "$password"   # prints 0
 | `…/app` | `ADMIN_PASSWORD`, `JWT_SECRET`, `DEX_CLIENT_SECRET`, `ORCHESTRATOR_SECRET` | The install |
 | `…/sso/<connector-id>` | One SSO connector, with its client secret | You. See [Configure SSO](#configure-sso) |
 | `…/github-app` | The GitHub App credentials | The dashboard, or Terraform. See [GitHub](#github) |
+| `…/telemetry` | The HTTP headers of each telemetry destination. `{}` until you fill it | You. See [Telemetry](#telemetry) |
 | `…/integrations/*` | The tokens of each integration | The dashboard |
 
 "The install" is the bootstrap Lambda, `<tenant_name>-rds-bootstrap`, which runs
@@ -857,6 +858,181 @@ done
 The next `terraform plan` shows the description change and sets it back.
 
 To turn it off, remove the `braintrust` block and apply.
+
+### Telemetry
+
+The deployment can send metrics about itself to Ewake. Ewake uses them to see
+that your deployment is up and that its work succeeds, so it can act on a
+failure before you report it. It is off by default: until you turn it on, the
+deployment sends nothing and opens no connection to Ewake.
+
+#### What is sent, and what is not
+
+- **Only the metrics in the table below.** The list is closed. The application
+  cannot send another metric, and Ewake's endpoint drops anything outside it.
+- **Numbers with labels from fixed lists.** No label holds free text.
+- **Nothing from your systems.** No log line, trace, prompt, alert or incident,
+  and no text that the model wrote. No name of your services, users or hosts.
+- **Verdicts as counts only.** The `usage` group counts how many alerts got each
+  verdict, such as `noise` or `incident`. It never carries the alert, its cause
+  or the answer.
+- **No name of a tool you define.** A tool from your own MCP server or OpenAPI
+  spec is counted as `mcp` or `openapi`.
+
+The metrics come in two groups, and you choose each one:
+
+| Group | What it says |
+| --- | --- |
+| `system` | Whether the processes of the deployment run and answer |
+| `usage` | Whether the agent's work succeeds: its model calls, its tools and its runs, and how its alert investigations end |
+
+#### Turn it on
+
+It needs `app_image_tag` `ewake-v1.0.0` or later. An older application
+ignores the setting.
+
+1. Ask Ewake for the credentials of your deployment. Ewake sends you one JSON
+   value, of the form `{"ewake": {"authorization": "Basic ..."}}`.
+2. Allow outbound HTTPS (port 443) from the private subnets to
+   `telemetry.ewake.ai`. It is the only Ewake address the deployment calls.
+3. Put that value in the telemetry secret of the deployment. The secret exists
+   after the first apply of this release, and holds `{}` until you fill it:
+
+   ```sh
+   aws secretsmanager put-secret-value \
+     --secret-id "ewake/<tenant_name>/<company.name>/telemetry" \
+     --secret-string '{"ewake": {"authorization": "Basic ..."}}'
+   ```
+
+4. In `terraform.tfvars`, put the groups that Ewake gets in `metrics`, and
+   apply:
+
+   ```hcl
+   telemetry_destinations = [
+     { name = "ewake", endpoint = "https://telemetry.ewake.ai", metrics = ["system", "usage"] },
+   ]
+   ```
+
+   `metrics` takes `["system"]`, `["usage"]`, both, or `[]` for none.
+
+Do step 3 before step 4. The apply of step 4 changes the environment of the
+dashboard task and of the Lambdas, so each one starts again and reads the
+secret then. Each process that sends logs one line at its start, which you find
+in CloudWatch Logs:
+
+```
+Telemetry is on  {"destinations":[{"name":"ewake","endpoint":"https://telemetry.ewake.ai","metrics":["system","usage"]}]}
+```
+
+To stop, set `metrics = []` and apply. The apply removes the telemetry settings
+from the dashboard task and from the Lambdas. An entry with an empty `metrics`
+list never reaches the application.
+
+When only the secret changes, for example when Ewake gives you new credentials,
+no apply runs and nothing starts again. Write the new value as in step 3, then
+start the dashboard task again:
+
+```sh
+aws ecs update-service \
+  --cluster <tenant_name> --service <company.name> --force-new-deployment
+```
+
+Each Lambda reads the new value at its next cold start.
+
+#### Read the same metrics yourself
+
+Add an OTLP/HTTP endpoint of your own to the list. Each entry chooses its own
+groups:
+
+```hcl
+telemetry_destinations = [
+  { name = "ewake", endpoint = "https://telemetry.ewake.ai", metrics = ["system"] },
+  { name = "ours", endpoint = "http://otel-collector.internal:4318", metrics = ["system", "usage"] },
+]
+```
+
+If your endpoint needs headers, add them to the same secret under the name of
+the entry: `{"ewake": {...}, "ours": {"authorization": "Bearer ..."}}`. A
+destination with no entry in the secret gets no header.
+
+#### How it is sent
+
+- **Format:** OpenTelemetry metrics over HTTP (OTLP), to the `endpoint` of each
+  entry.
+- **When:** the dashboard task sends once a minute. A Lambda sends when it
+  finishes its work.
+- **If a send fails:** it has one second. After that the process drops the
+  numbers and logs a warning. No request and no agent run fails because of it.
+- **Where Ewake keeps it:** in Datadog, on its EU site.
+
+Ewake's endpoint adds the name of your company and the fact that the deployment
+is self-hosted. It reads both from your credentials, never from what the
+deployment sends.
+
+#### The metrics
+
+Every send carries three facts about its process: `service.name` (`reactive` for
+the dashboard task, `reactive-lambda` for the agent Lambda, `scheduled` for the
+background jobs), `service.version` (the Ewake version that runs) and
+`service.instance.id` (a random ID that the process creates at its start).
+
+| Metric | Group | Type | Labels | What it measures |
+| --- | --- | --- | --- | --- |
+| `ewake.up` | system | gauge | | `1` while the process runs |
+| `ewake.http.requests` | system | counter | `status_class` | HTTP requests that the dashboard task answered |
+| `ewake.http.duration` | system | histogram | `status_class` | How long each request took, in seconds |
+| `ewake.message.count` | system | counter | `status` | Pieces of agent work that a Lambda finished |
+| `ewake.message.duration` | system | histogram | `status` | How long each one took, in seconds |
+| `ewake.message.queue_age` | system | histogram | | How long each one waited in the queue, in seconds |
+| `ewake.scheduled.count` | system | counter | `lambda`, `status` | Runs of the background jobs, such as discovery and indexing |
+| `ewake.scheduled.duration` | system | histogram | `lambda`, `status` | How long each run took, in seconds |
+| `ewake.db.up` | system | gauge | | `1` when the application database answers within half a second, else `0` |
+| `ewake.db.pool.waiting` | system | gauge | | Queries that wait for a free database connection |
+| `ewake.runtime.rss` | system | gauge | | Memory of the process, in bytes |
+| `ewake.runtime.heap_used` | system | gauge | | Memory of the JavaScript heap, in bytes |
+| `ewake.runtime.event_loop_lag` | system | gauge | | Delay of the event loop, in seconds |
+| `ewake.llm.calls` | usage | counter | `model`, `status` | Calls to a language model |
+| `ewake.llm.duration` | usage | histogram | `model`, `status` | How long each call took, in seconds |
+| `ewake.llm.tokens` | usage | counter | `model`, `type` | Tokens of the calls. In the list, not sent yet |
+| `ewake.tool.calls` | usage | counter | `tool`, `status` | Calls the agent made to a tool |
+| `ewake.tool.duration` | usage | histogram | `source`, `status` | How long each call took, in seconds |
+| `ewake.run.count` | usage | counter | `status` | Workflow runs that ended |
+| `ewake.run.duration` | usage | histogram | `status` | Time from the start of a run to its end, in seconds |
+| `ewake.delivery.count` | usage | counter | `status` | Replies that the agent delivered. In the list, not sent yet |
+| `ewake.verdict.count` | usage | counter | `verdict`, `confidence` | Alert investigations that ended with a verdict |
+| `ewake.dispute.count` | usage | counter | `verdict` | Verdicts that a reader marked as wrong. The label is the verdict that the reader refused |
+| `ewake.feedback.count` | usage | counter | `polarity` | Thumbs-up and thumbs-down votes on an answer |
+
+A gauge is the value at the moment of the reading. A counter is how many times
+something happened since the last send. A histogram is a count, a sum, and a
+count for each bucket of a fixed scale from 5 ms to 10 minutes.
+
+| Label | Values |
+| --- | --- |
+| `status_class` | `2xx`, `3xx`, `4xx`, `5xx` |
+| `status` of agent work and of a delivery | `ok`, `failed` |
+| `status` of a background job | `ok`, `failed`, `skipped`, `continued` |
+| `status` of a model call | `ok`, `throttled`, `failed` |
+| `status` of a tool call | `success`, `no_result`, `invalid_input`, `not_found`, `external_service_error`, `unexpected_error` |
+| `status` of a run | `completed`, `failed` |
+| `lambda` | The name of one of Ewake's background jobs, such as `knowledge-graph` or `datadog-log-analysis` |
+| `model` | The ID of one of the Bedrock models that Ewake supports |
+| `type` | `input`, `output`, `cache_read`, `cache_write` |
+| `tool` | The ID of a built-in Ewake tool, such as `datadog-search-events`, or `mcp` or `openapi` for a tool you define |
+| `source` | `code` for a built-in tool, `mcp`, `openapi` |
+| `verdict` | `incident`, `act`, `watch`, `self_resolved`, `broken_monitor`, `noise`, `unknown` |
+| `confidence` | `high`, `medium`, `low`: how much the evidence supports the cause that the agent gave |
+| `polarity` | `positive`, `negative` |
+
+The labels `tool` and `lambda` show which integrations the deployment uses.
+
+#### When a release adds a metric
+
+A later version of the application can add a metric. It always goes into one of
+the two groups, so an upgrade never starts to send a kind of data that you did
+not accept. The release notes of this repository name each new metric, and the
+table above changes in the same tag. So before you upgrade with a group turned
+on, read the table of the tag you move to.
 
 ### Schedule the ambient agents
 

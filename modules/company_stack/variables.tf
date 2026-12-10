@@ -286,6 +286,16 @@ variable "deployment_mode" {
   }
 }
 
+variable "telemetry_destinations" {
+  description = "OTLP destinations of the telemetry; see telemetry_destinations at the root."
+  type = list(object({
+    name     = string
+    endpoint = string
+    metrics  = optional(list(string), [])
+  }))
+  nullable = false
+}
+
 locals {
   is_byoc = var.deployment_mode == "byoc"
 
@@ -312,6 +322,18 @@ locals {
   # Datadog cannot route to an internal name, so they need a public entry point in front,
   # and only this value moves — the dashboard stays on the private host.
   public_inbound_base_url = coalesce(var.public_inbound_base_url, local.company_base_url)
+
+  # A destination with no scope gets nothing, so it reaches no runtime. An upgrade that keeps
+  # the default then changes no task definition and no Lambda.
+  telemetry_active = [for destination in var.telemetry_destinations : destination if length(destination.metrics) > 0]
+
+  telemetry_env = length(local.telemetry_active) > 0 ? {
+    TELEMETRY_DESTINATIONS = jsonencode(local.telemetry_active)
+  } : {}
+  # A reference in the format of the ECS valueFrom, for the task and for the Lambdas.
+  telemetry_secret_env = length(local.telemetry_active) > 0 && local.is_byoc ? {
+    TELEMETRY_HEADERS = one(aws_secretsmanager_secret.telemetry[*].arn)
+  } : {}
 
   tags = merge(var.common_tags, {
     Company = var.company.name
