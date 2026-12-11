@@ -156,7 +156,7 @@ company = {
   sso_connectors = ["google"]
 }
 
-app_image_tag  = "ewake-v0.273.0"
+app_image_tag  = "ewake-v1.0.0"
 root_domain    = "ewake.example.com"
 hosted_zone_id = "Z0123456789ABCDEFGHIJ"
 azs            = ["eu-west-3a", "eu-west-3b"]

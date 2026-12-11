@@ -226,15 +226,29 @@ variable "app_image_tag" {
   # the sidecars pin app_image_tag. An older tag has no sidecar images to pull. (From
   # 0.270.0 the bootstrap Lambda fills the secrets; an older image starts with no database
   # password.) A tag that is not a release version, such as a build of your own, is not
-  # checked.
+  # checked. Terraform evaluates both sides of ||, so try() keeps regex() from failing on
+  # such a tag.
   #
   # The number is the version as major * 1000000 + minor * 1000 + patch: 0.273.0 is 273000.
   validation {
-    condition = !can(regex("^ewake-v\\d+\\.\\d+\\.\\d+$", var.app_image_tag)) || sum([
+    condition = !can(regex("^ewake-v\\d+\\.\\d+\\.\\d+$", var.app_image_tag)) || try(sum([
       for index, part in regex("^ewake-v(\\d+)\\.(\\d+)\\.(\\d+)$", var.app_image_tag) :
       tonumber(part) * pow(1000, 2 - index)
-    ]) >= 273000
+    ]) >= 273000, false)
     error_message = "This release needs app_image_tag ewake-v0.273.0 or later. From that version each release tags the sidecar images, which this deployment pins to app_image_tag. See UPGRADING.md."
+  }
+
+  # From 1.0.0 the dashboard serves the CloudWatch MCP sidecar config at
+  # /api/v1/integrations/cloudwatch/mcp-config, which the sidecar now reads. An older
+  # dashboard refuses the request, and the sidecar exits. Only a deployment with
+  # features.cloudwatchMcpSidecar on runs the sidecar, so only that deployment is checked.
+  # Same number format as above.
+  validation {
+    condition = !var.company.features.cloudwatchMcpSidecar || !can(regex("^ewake-v\\d+\\.\\d+\\.\\d+$", var.app_image_tag)) || try(sum([
+      for index, part in regex("^ewake-v(\\d+)\\.(\\d+)\\.(\\d+)$", var.app_image_tag) :
+      tonumber(part) * pow(1000, 2 - index)
+    ]) >= 1000000, false)
+    error_message = "With features.cloudwatchMcpSidecar on, this release needs app_image_tag ewake-v1.0.0 or later. From that version the dashboard serves the config route that the CloudWatch MCP sidecar reads. See UPGRADING.md."
   }
 }
 
