@@ -71,7 +71,7 @@ run "two_domains" {
     condition = { for e in jsondecode(aws_ecs_task_definition.reactive.container_definitions)[0].environment : e.name => e.value if strcontains(e.name, "DOMAIN") } == {
       ALLOWED_DOMAINS       = "acme.com,partner.io"
       COMPANY_DOMAIN        = "acme.com"
-      ALLOWED_EMAIL_DOMAINS = "partner.io"
+      ALLOWED_EMAIL_DOMAINS = "acme.com,partner.io"
     }
     error_message = "The dashboard must get the whole list, and the two variables that an older image reads."
   }
@@ -93,10 +93,11 @@ run "one_domain" {
 
   assert {
     condition = { for e in jsondecode(aws_ecs_task_definition.reactive.container_definitions)[0].environment : e.name => e.value if strcontains(e.name, "DOMAIN") } == {
-      ALLOWED_DOMAINS = "acme.com"
-      COMPANY_DOMAIN  = "acme.com"
+      ALLOWED_DOMAINS       = "acme.com"
+      COMPANY_DOMAIN        = "acme.com"
+      ALLOWED_EMAIL_DOMAINS = "acme.com"
     }
-    error_message = "One domain must leave ALLOWED_EMAIL_DOMAINS out."
+    error_message = "One domain must also reach an older image, whose database can hold another one."
   }
 }
 

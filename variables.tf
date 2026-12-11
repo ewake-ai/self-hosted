@@ -37,9 +37,9 @@ variable "company" {
     # Keeps the username and password form next to the SSO connectors, for the
     # admin password in Secrets Manager. With no connector the form is always shown.
     password_login = optional(bool, false)
-    # Email domains whose users may sign in with SSO, your own domain first. The first
-    # person from one of them to sign in becomes the admin, so never list a public domain
-    # such as gmail.com.
+    # Email domains whose users may sign in with SSO, your own domain first. From
+    # ewake-v1.3.0, the first person from one of them to sign in becomes the admin, so never
+    # list a public domain such as gmail.com.
     allowed_domains = optional(list(string))
     # Deprecated: the two settings that allowed_domains replaces. A later major version
     # removes them.
@@ -78,8 +78,9 @@ variable "company" {
   }
 
   validation {
-    condition     = var.company.domain == null ? true : trimspace(var.company.domain) != "" && !strcontains(var.company.domain, ",")
-    error_message = "company.domain must be one non-empty email domain. Put the others in company.allowed_domains."
+    # Capital letters and outer spaces pass, because the application ignores both.
+    condition     = var.company.domain == null ? true : can(regex("^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$", lower(trimspace(var.company.domain))))
+    error_message = "company.domain takes one domain such as \"example.com\", without \"@\"."
   }
 
   validation {
@@ -215,6 +216,11 @@ variable "app_image_tag" {
   validation {
     condition     = !contains(["stable", "latest", "main"], var.app_image_tag)
     error_message = "app_image_tag must name a specific build (e.g. \"ewake-v0.153.0\"), not a channel. A channel tag moves under a running deployment and nothing here would migrate the database to match it."
+  }
+
+  validation {
+    condition     = var.app_image_tag != "ewake-v0.273.5"
+    error_message = "ewake-v0.273.5 has no sidecar images, so SSO sign-in would fail. Set app_image_tag to ewake-v1.1.0 in the same apply. See UPGRADING.md."
   }
 
   validation {

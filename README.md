@@ -627,7 +627,9 @@ domain such as `gmail.com`.
 
 Before `ewake-v1.3.0`, only a person of the first domain can become the admin, and
 the dashboard keeps the first domain of the install. So on an older version, do not
-change the first entry of the list: add each new domain after it.
+change the first entry of the list: add each new domain after it. On any version, a
+change of the first entry also runs the seed again. The seed sets the
+`ewake@ewake.ai` user back to active, to admin and to the password in the secret.
 
 For a Google connector, also add each domain to `hostedDomains` in its
 connector JSON, or Dex refuses them at sign-in.

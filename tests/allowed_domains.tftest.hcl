@@ -96,3 +96,37 @@ run "two_domains_in_domain" {
 
   expect_failures = [var.company]
 }
+
+run "domain_with_at_sign" {
+  command = plan
+
+  variables {
+    company = { name = "acme", public_id = "acme", domain = "@acme.com" }
+  }
+
+  expect_failures = [var.company]
+}
+
+run "domain_with_capital_letter" {
+  command = plan
+
+  variables {
+    company = { name = "acme", public_id = "acme", domain = "Acme.com" }
+  }
+
+  assert {
+    condition     = join(",", local.allowed_domains) == "Acme.com"
+    error_message = "A deployment that runs with a capital letter today must still plan."
+  }
+}
+
+run "release_without_sidecar_images" {
+  command = plan
+
+  variables {
+    app_image_tag = "ewake-v0.273.5"
+    company       = { name = "acme", public_id = "acme", allowed_domains = ["acme.com"] }
+  }
+
+  expect_failures = [var.app_image_tag]
+}

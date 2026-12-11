@@ -21,13 +21,19 @@ it.
 `ewake-v1.3.0`.** Apply `ewake-v1.1.0` first and wait until the dashboard runs. Its
 start converts data that a later version no longer converts. Your alert agents,
 routines and incident flows also need a one-time conversion, which you run in the
-dashboard container. Contact Ewake before this upgrade.
+dashboard container. Contact Ewake before this upgrade. Choose a quiet time: the
+migrations rename columns while the old dashboard still runs, so some of its requests
+fail until the new one takes over.
+
+**On `ewake-v0.273.5`, set `app_image_tag = "ewake-v1.1.0"` in the same apply as this
+version of the repository.** That release has no sidecar images, so the plan refuses
+it.
 
 **Before you move to `ewake-v1.3.0`, check the list of domains.** From that version,
 only a person on a domain of your `terraform.tfvars` can sign in with SSO. Earlier
 versions read your first domain from the database, where the first install wrote it.
 If someone changed `company.domain` after the install, the two can differ. Open a
-shell in the dashboard container:
+shell in the dashboard container. It needs the Session Manager plugin of the AWS CLI:
 
 ```sh
 TASK=$(aws ecs list-tasks --cluster <tenant_name> --service-name <company.name> \
@@ -72,12 +78,14 @@ Put the value of `domain` first, in lowercase. Then this change alone gives an e
 plan, unless `domain` had a capital letter. Set one form and not both: the plan
 refuses both.
 
-The plan of the upgrade shows `ALLOWED_DOMAINS` added to the dashboard task
-definition and to the agent Lambda, and `COMPANY_DOMAIN` removed from the agent
+The plan of the upgrade shows three changes of variables. `ALLOWED_DOMAINS` is added
+to the dashboard task definition and to the agent Lambda. `ALLOWED_EMAIL_DOMAINS` of
+the dashboard now holds the whole list. `COMPANY_DOMAIN` is removed from the agent
 Lambda, which does not read it. The apply restarts the dashboard once.
 
-**Moving back.** The dashboard still gets the old variables, so the domain settings
-do not stop a move to an older application version. The database can. Do not move
+**Moving back.** The dashboard still gets the variables that an older version reads,
+with every domain of the list, so people can still sign in after a move from
+`ewake-v1.3.0` to `ewake-v1.1.0`. The database stops a longer move. Do not move
 from a 1.x version back to a version before `ewake-v1.0.0`: the older version starts,
 but it fails on the columns that the migrations renamed. Take a snapshot of the
 database before the upgrade, and contact Ewake if you need to go back.
@@ -116,7 +124,8 @@ this change before you move to that release, or the sidecar stops.
 Set `app_image_tag = "ewake-v0.273.0"` or later before you run `terraform plan`.
 The plan refuses an older release tag, because older releases did not tag the
 sidecar images. A deployment that is already on `ewake-v0.273.0` or later needs no
-other action.
+other action, except on `ewake-v0.273.5`. That release has no sidecar images, so the
+plan refuses it: set `ewake-v1.1.0` in the same apply.
 
 A tag that is not a release tag (not `ewake-vX.Y.Z`) skips this check. Such a tag
 must exist in the Dex, log-clustering and CloudWatch MCP repositories, as well as
