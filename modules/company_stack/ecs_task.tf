@@ -90,7 +90,12 @@ resource "aws_ecs_task_definition" "reactive" {
         # Scheduler role ARNs are built from it.
         { name = "AWS_ACCOUNT_ID", value = data.aws_caller_identity.current.account_id },
         { name = "CLIENT", value = var.company.name },
-        { name = "COMPANY_DOMAIN", value = var.company.domain },
+        { name = "ALLOWED_DOMAINS", value = join(",", var.company.allowed_domains) },
+        # An image older than ewake-v1.3.0 does not start without COMPANY_DOMAIN. It reads its first
+        # domain from the database, so ALLOWED_EMAIL_DOMAINS holds the whole list: people can then
+        # still sign in after a move back, also when the first entry is not the one of the database.
+        { name = "COMPANY_DOMAIN", value = var.company.allowed_domains[0] },
+        { name = "ALLOWED_EMAIL_DOMAINS", value = join(",", var.company.allowed_domains) },
         # var.tenant_name, not terraform.workspace. This deployment uses no workspaces, so
         # the workspace is the literal "default". TENANT is half the key the application uses
         # to resolve frontend assets and integration secrets, so a wrong value here reads from
@@ -122,10 +127,7 @@ resource "aws_ecs_task_definition" "reactive" {
         var.orchestrator_url != null ? [
           { name = "EWAKE_ORCHESTRATOR_URL", value = var.orchestrator_url }
         ] : [],
-        # Both only when set, so a deployment that uses neither keeps its task definition.
-        length(var.company.allowed_email_domains) > 0 ? [
-          { name = "ALLOWED_EMAIL_DOMAINS", value = join(",", var.company.allowed_email_domains) }
-        ] : [],
+        # Only when set, so a deployment that does not use it keeps its task definition.
         var.company.password_login ? [
           { name = "PASSWORD_LOGIN", value = "true" }
         ] : [],

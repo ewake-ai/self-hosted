@@ -150,7 +150,8 @@ tenant_name = "yourcompany"
 company = {
   name      = "yourcompany"
   public_id = "yourcompany"
-  domain    = "yourcompany.com"
+
+  allowed_domains = ["yourcompany.com"]
 
   sso_connectors = ["google"]
 }
@@ -608,23 +609,38 @@ company = {
 }
 ```
 
-**Other email domains.** SSO admits users of `company.domain`. To also admit
-users of other domains, for example a subsidiary or a contractor, list them.
-Their users sign in as members and never become admin:
+**Email domains.** SSO admits users of the domains in `company.allowed_domains`.
+Put your own domain first, then any other domain, for example a subsidiary or a
+contractor:
 
 ```hcl
 company = {
   # ...
-  allowed_email_domains = ["example-subsidiary.com"]
+  allowed_domains = ["yourcompany.com", "example-subsidiary.com"]
 }
 ```
 
-For a Google connector, also add these domains to `hostedDomains` in its
+The first person to sign in with SSO becomes the admin of the deployment, on any
+domain of the list, when it has no other user yet. Each person after them signs in
+as a member. So sign in yourself before you share the URL, and never list a public
+domain such as `gmail.com`.
+
+Before `ewake-v1.3.0`, only a person of the first domain can become the admin, and
+the dashboard keeps the first domain of the install. So on an older version, do not
+change the first entry of the list: add each new domain after it. On any version, a
+change of the first entry also runs the seed again. The seed sets the
+`ewake@ewake.ai` user back to active, to admin and to the password in the secret.
+
+For a Google connector, also add each domain to `hostedDomains` in its
 connector JSON, or Dex refuses them at sign-in.
 
-`allowed_email_domains` needs `app_image_tag` `ewake-v0.240.0` or later, and
+More than one domain needs `app_image_tag` `ewake-v0.240.0` or later, and
 `password_login` needs `ewake-v0.243.0` or later. An older version ignores them.
 Apply, then redeploy as in step 3.
+
+`company.domain` and `company.allowed_email_domains` are the older form of this
+list. They still work, and a later major version removes them. See
+[UPGRADING.md](UPGRADING.md).
 
 ### Connect integrations
 

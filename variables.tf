@@ -23,11 +23,10 @@ variable "tenant_name" {
 }
 
 variable "company" {
-  description = "The company served by this deployment: name, public_id, domain, and the SSO connector IDs to enable."
+  description = "The company served by this deployment: name, public_id, allowed email domains, and the SSO connector IDs to enable."
   type = object({
     name          = string
     public_id     = string
-    domain        = string
     cpu           = optional(number, 1024)
     memory        = optional(number, 2048)
     desired_count = optional(number, 1)
@@ -38,8 +37,13 @@ variable "company" {
     # Keeps the username and password form next to the SSO connectors, for the
     # admin password in Secrets Manager. With no connector the form is always shown.
     password_login = optional(bool, false)
-    # Email domains, besides `domain`, whose users may sign in with SSO. They never
-    # become admin.
+    # Email domains whose users may sign in with SSO, your own domain first. From
+    # ewake-v1.3.0, the first person from one of them to sign in becomes the admin, so never
+    # list a public domain such as gmail.com.
+    allowed_domains = optional(list(string))
+    # Deprecated: the two settings that allowed_domains replaces. A later major version
+    # removes them.
+    domain                = optional(string)
     allowed_email_domains = optional(list(string), [])
     # Your own Braintrust project, where agent traces go. See README → "Agent traces
     # in Braintrust". Unset sends traces nowhere.
@@ -62,15 +66,28 @@ variable "company" {
   }
 
   validation {
-    condition     = trimspace(var.company.domain) != ""
-    error_message = "company.domain must be a non-empty email domain."
+    condition = (var.company.allowed_domains == null) != (var.company.domain == null) && (
+      var.company.allowed_domains == null || length(var.company.allowed_email_domains) == 0
+    )
+    error_message = "Set exactly one form: company.allowed_domains, or the deprecated company.domain with company.allowed_email_domains."
+  }
+
+  validation {
+    condition     = var.company.allowed_domains == null ? true : length(var.company.allowed_domains) > 0
+    error_message = "company.allowed_domains must list at least one email domain."
+  }
+
+  validation {
+    # Capital letters and outer spaces pass, because the application ignores both.
+    condition     = var.company.domain == null ? true : can(regex("^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$", lower(trimspace(var.company.domain))))
+    error_message = "company.domain takes one domain such as \"example.com\", without \"@\"."
   }
 
   validation {
     condition = alltrue([
-      for d in var.company.allowed_email_domains : can(regex("^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$", d))
+      for d in concat(coalesce(var.company.allowed_domains, []), var.company.allowed_email_domains) : can(regex("^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$", d))
     ])
-    error_message = "company.allowed_email_domains takes lowercase domains such as \"example.com\", without \"@\"."
+    error_message = "company.allowed_domains and company.allowed_email_domains take lowercase domains such as \"example.com\", without \"@\"."
   }
 }
 
@@ -199,6 +216,11 @@ variable "app_image_tag" {
   validation {
     condition     = !contains(["stable", "latest", "main"], var.app_image_tag)
     error_message = "app_image_tag must name a specific build (e.g. \"ewake-v0.153.0\"), not a channel. A channel tag moves under a running deployment and nothing here would migrate the database to match it."
+  }
+
+  validation {
+    condition     = var.app_image_tag != "ewake-v0.273.5"
+    error_message = "ewake-v0.273.5 has no sidecar images, so SSO sign-in would fail. Set app_image_tag to ewake-v1.1.0 in the same apply. See UPGRADING.md."
   }
 
   validation {

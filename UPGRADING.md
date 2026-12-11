@@ -10,6 +10,94 @@ Always run `terraform plan` first and read it. Anything that destroys or
 replaces RDS, the Neo4j volume or the load balancer needs attention before you
 continue. Contact Ewake if the plan does.
 
+## One list of email domains: allowed_domains
+
+**Move to this version before you set `app_image_tag` to `ewake-v1.3.0` or
+later.** From that version the dashboard reads the new variable `ALLOWED_DOMAINS`
+and does not start without it. An earlier version of this repository does not set
+it.
+
+**From an application version before `ewake-v1.0.0`, do not go directly to
+`ewake-v1.3.0`.** Apply `ewake-v1.1.0` first and wait until the dashboard runs. Its
+start converts data that a later version no longer converts. Your alert agents,
+routines and incident flows also need a one-time conversion, which you run in the
+dashboard container. Contact Ewake before this upgrade. Choose a quiet time: the
+migrations rename columns while the old dashboard still runs, so some of its requests
+fail until the new one takes over.
+
+**On `ewake-v0.273.5`, set `app_image_tag = "ewake-v1.1.0"` in the same apply as this
+version of the repository.** That release has no sidecar images, so the plan refuses
+it.
+
+**Before you move to `ewake-v1.3.0`, check the list of domains.** From that version,
+only a person on a domain of your `terraform.tfvars` can sign in with SSO. Earlier
+versions read your first domain from the database, where the first install wrote it.
+If someone changed `company.domain` after the install, the two can differ. Open a
+shell in the dashboard container. It needs the Session Manager plugin of the AWS CLI:
+
+```sh
+TASK=$(aws ecs list-tasks --cluster <tenant_name> --service-name <company.name> \
+  --desired-status RUNNING --query 'taskArns[0]' --output text)
+aws ecs execute-command --cluster <tenant_name> --task "$TASK" \
+  --container reactive --interactive --command "sh"
+```
+
+Then list the domain that the install wrote, and the domains of your users:
+
+```sh
+cd /app && node -e '
+const { Client } = require("pg")
+const { POSTGRES_HOST: host, POSTGRES_PORT: port, POSTGRES_DB: database, POSTGRES_USER: user, POSTGRES_PASSWORD: password } = process.env
+const client = new Client({ host, port, database, user, password, ssl: { rejectUnauthorized: false } })
+client.connect()
+  .then(() => client.query("SELECT domain AS install_domain FROM auth.companies"))
+  .then(({ rows }) => console.table(rows))
+  .then(() => client.query("SELECT split_part(email, chr(64), 2) AS user_domain, count(*) AS users FROM auth.users GROUP BY 1"))
+  .then(({ rows }) => console.table(rows))
+  .finally(() => client.end())
+'
+```
+
+Each domain that your people sign in with must be in the list. `ewake.ai` is always
+allowed, so do not add it.
+
+You do not have to change the form of the setting for this upgrade. `company.domain`
+and `company.allowed_email_domains` still work. A later major version removes them, so
+replace them when you can:
+
+```hcl
+company = {
+  # Before:
+  #   domain                = "yourcompany.com"
+  #   allowed_email_domains = ["example-subsidiary.com"]
+  allowed_domains = ["yourcompany.com", "example-subsidiary.com"]
+}
+```
+
+Put the value of `domain` first, in lowercase. Then this change alone gives an empty
+plan, unless `domain` had a capital letter. Set one form and not both: the plan
+refuses both.
+
+The plan of the upgrade shows three changes of variables. `ALLOWED_DOMAINS` is added
+to the dashboard task definition and to the agent Lambda. `ALLOWED_EMAIL_DOMAINS` of
+the dashboard now holds the whole list. `COMPANY_DOMAIN` is removed from the agent
+Lambda, which does not read it. The apply restarts the dashboard once.
+
+**Moving back.** The dashboard still gets the variables that an older version reads,
+with every domain of the list, so people can still sign in after a move from
+`ewake-v1.3.0` to `ewake-v1.1.0`. The database stops a longer move. Do not move
+from a 1.x version back to a version before `ewake-v1.0.0`: the older version starts,
+but it fails on the columns that the migrations renamed. Take a snapshot of the
+database before the upgrade, and contact Ewake if you need to go back.
+
+**The rule for the first admin changes with `ewake-v1.3.0`.** The first person who
+signs in with SSO becomes the admin, on any domain of the list, when the deployment
+has no user yet. Users of Ewake do not count. Before, the first person of
+`company.domain` became the admin, also when people of another domain had signed in
+already. Existing users keep their roles. If your deployment has users and no admin,
+make someone admin before the upgrade. If it has no users, check that you trust each
+domain of the list.
+
 ## The CloudWatch MCP sidecar reads its config from /api/v1
 
 This applies only to a deployment with `features.cloudwatchMcpSidecar` on. With
@@ -36,7 +124,8 @@ this change before you move to that release, or the sidecar stops.
 Set `app_image_tag = "ewake-v0.273.0"` or later before you run `terraform plan`.
 The plan refuses an older release tag, because older releases did not tag the
 sidecar images. A deployment that is already on `ewake-v0.273.0` or later needs no
-other action.
+other action, except on `ewake-v0.273.5`. That release has no sidecar images, so the
+plan refuses it: set `ewake-v1.1.0` in the same apply.
 
 A tag that is not a release tag (not `ewake-vX.Y.Z`) skips this check. Such a tag
 must exist in the Dex, log-clustering and CloudWatch MCP repositories, as well as
