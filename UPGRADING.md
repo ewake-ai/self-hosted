@@ -12,7 +12,7 @@ continue. Contact Ewake if the plan does.
 
 ## One list of email domains: allowed_domains
 
-**Move to this version before you set `app_image_tag` to `ewake-v0.274.0` or
+**Move to this version before you set `app_image_tag` to `ewake-v1.3.0` or
 later.** From that version the dashboard reads the new variable `ALLOWED_DOMAINS`
 and does not start without it. An earlier version of this repository does not set
 it.
@@ -37,7 +37,7 @@ The plan of the upgrade shows `ALLOWED_DOMAINS` added to the dashboard task
 definition and to the agent Lambda. The apply restarts the dashboard once. The old
 variables stay, so you can move `app_image_tag` back to an older version.
 
-**The rule for the first admin changes with `ewake-v0.274.0`.** The first person who
+**The rule for the first admin changes with `ewake-v1.3.0`.** The first person who
 signs in with SSO becomes the admin, on any domain of the list. Before, only a
 person of `company.domain` could. A deployment that already has users keeps their
 roles. On a deployment with no users yet, check that you trust each domain of the
