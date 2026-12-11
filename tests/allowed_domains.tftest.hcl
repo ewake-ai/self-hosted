@@ -86,3 +86,13 @@ run "not_a_domain" {
 
   expect_failures = [var.company]
 }
+
+run "two_domains_in_domain" {
+  command = plan
+
+  variables {
+    company = { name = "acme", public_id = "acme", domain = "acme.com,partner.io" }
+  }
+
+  expect_failures = [var.company]
+}

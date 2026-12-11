@@ -78,8 +78,8 @@ variable "company" {
   }
 
   validation {
-    condition     = var.company.domain == null ? true : trimspace(var.company.domain) != ""
-    error_message = "company.domain must be a non-empty email domain."
+    condition     = var.company.domain == null ? true : trimspace(var.company.domain) != "" && !strcontains(var.company.domain, ",")
+    error_message = "company.domain must be one non-empty email domain. Put the others in company.allowed_domains."
   }
 
   validation {

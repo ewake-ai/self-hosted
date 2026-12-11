@@ -621,10 +621,13 @@ company = {
 ```
 
 The first person to sign in with SSO becomes the admin of the deployment, on any
-domain of the list. Each person after them signs in as a member. So sign in
-yourself before you share the URL, and never list a public domain such as
-`gmail.com`. Before `ewake-v1.3.0`, only a person of the first domain can become
-the admin.
+domain of the list, when it has no other user yet. Each person after them signs in
+as a member. So sign in yourself before you share the URL, and never list a public
+domain such as `gmail.com`.
+
+Before `ewake-v1.3.0`, only a person of the first domain can become the admin, and
+the dashboard keeps the first domain of the install. So on an older version, do not
+change the first entry of the list: add each new domain after it.
 
 For a Google connector, also add each domain to `hostedDomains` in its
 connector JSON, or Dex refuses them at sign-in.
