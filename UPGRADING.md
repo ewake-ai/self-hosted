@@ -10,6 +10,27 @@ Always run `terraform plan` first and read it. Anything that destroys or
 replaces RDS, the Neo4j volume or the load balancer needs attention before you
 continue. Contact Ewake if the plan does.
 
+## The CloudWatch MCP sidecar reads its config from /api/v1
+
+This applies only to a deployment with `features.cloudwatchMcpSidecar` on. With
+the sidecar off, the plan does not check the version and shows no change for it.
+
+With the sidecar on, set `app_image_tag = "ewake-v1.0.0"` or later before you run
+`terraform plan`. The plan refuses an older release tag.
+
+The CloudWatch MCP sidecar reads its config from the dashboard. From
+`ewake-v1.0.0`, the dashboard serves it at
+`/api/v1/integrations/cloudwatch/mcp-config`, and the sidecar now reads that
+path. An older dashboard refuses the request, so the sidecar would exit.
+
+The plan shows one change in the dashboard task definition:
+`REACTIVE_CONFIG_URL` of the `cloudwatch-mcp` container. The apply creates a new
+task definition, so the dashboard service restarts once, also when you keep the
+same `app_image_tag`.
+
+A later release removes the old path, `/internal/cloudwatch-mcp-config`. Apply
+this change before you move to that release, or the sidecar stops.
+
 ## The sidecars now follow app_image_tag
 
 Set `app_image_tag = "ewake-v0.273.0"` or later before you run `terraform plan`.

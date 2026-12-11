@@ -20,9 +20,9 @@ locals {
       restartAttemptPeriod = 60
     }
     portMappings = [{ containerPort = 8931, protocol = "tcp" }]
-    environment  = [{ name = "REACTIVE_CONFIG_URL", value = "http://localhost:3000/internal/cloudwatch-mcp-config" }]
+    environment  = [{ name = "REACTIVE_CONFIG_URL", value = "http://localhost:3000/api/v1/integrations/cloudwatch/mcp-config" }]
     # The same value the dashboard container gets as ORCHESTRATOR_SECRET, which is what it checks
-    # this against: the sidecar polls the dashboard's own internal API for the roles to assume.
+    # this against: the sidecar polls the dashboard's own API for the roles to assume.
     secrets = [
       { name = "EWAKE_INTERNAL_TOKEN", valueFrom = local.orchestrator_secret_value_from }
     ]
