@@ -19,52 +19,9 @@ run "one_list" {
   }
 
   assert {
-    condition     = join(",", local.allowed_domains) == "acme.com,partner.io"
+    condition     = join(",", var.company.allowed_domains) == "acme.com,partner.io"
     error_message = "The module must get the list as it is."
   }
-}
-
-run "deprecated_settings" {
-  command = plan
-
-  variables {
-    company = { name = "acme", public_id = "acme", domain = "acme.com", allowed_email_domains = ["partner.io"] }
-  }
-
-  assert {
-    condition     = join(",", local.allowed_domains) == "acme.com,partner.io"
-    error_message = "The deprecated settings must build the same list, with domain first."
-  }
-}
-
-run "both_forms" {
-  command = plan
-
-  variables {
-    company = { name = "acme", public_id = "acme", domain = "acme.com", allowed_domains = ["acme.com"] }
-  }
-
-  expect_failures = [var.company]
-}
-
-run "list_with_deprecated_extra_domains" {
-  command = plan
-
-  variables {
-    company = { name = "acme", public_id = "acme", allowed_domains = ["acme.com"], allowed_email_domains = ["partner.io"] }
-  }
-
-  expect_failures = [var.company]
-}
-
-run "no_domain" {
-  command = plan
-
-  variables {
-    company = { name = "acme", public_id = "acme" }
-  }
-
-  expect_failures = [var.company]
 }
 
 run "empty_list" {

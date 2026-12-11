@@ -610,7 +610,7 @@ company = {
 ```
 
 **Email domains.** SSO admits users of the domains in `company.allowed_domains`.
-Put your own domain first, then any other domain, for example a subsidiary or a
+List your own domain, and any other domain, for example a subsidiary or a
 contractor:
 
 ```hcl
@@ -623,19 +623,12 @@ company = {
 The first person to sign in with SSO becomes the admin of the deployment, on any
 domain of the list. Each person after them signs in as a member. So sign in
 yourself before you share the URL, and never list a public domain such as
-`gmail.com`. Before `ewake-v0.274.0`, only a person of the first domain can become
-the admin.
+`gmail.com`.
 
 For a Google connector, also add each domain to `hostedDomains` in its
 connector JSON, or Dex refuses them at sign-in.
 
-More than one domain needs `app_image_tag` `ewake-v0.240.0` or later, and
-`password_login` needs `ewake-v0.243.0` or later. An older version ignores them.
 Apply, then redeploy as in step 3.
-
-`company.domain` and `company.allowed_email_domains` are the older form of this
-list. They still work, and a later major version removes them. See
-[UPGRADING.md](UPGRADING.md).
 
 ### Connect integrations
 

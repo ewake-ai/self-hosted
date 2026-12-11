@@ -91,8 +91,6 @@ resource "aws_ecs_task_definition" "reactive" {
         { name = "AWS_ACCOUNT_ID", value = data.aws_caller_identity.current.account_id },
         { name = "CLIENT", value = var.company.name },
         { name = "ALLOWED_DOMAINS", value = join(",", var.company.allowed_domains) },
-        # An image older than ewake-v0.274.0 reads this one and ALLOWED_EMAIL_DOMAINS below.
-        { name = "COMPANY_DOMAIN", value = var.company.allowed_domains[0] },
         # var.tenant_name, not terraform.workspace. This deployment uses no workspaces, so
         # the workspace is the literal "default". TENANT is half the key the application uses
         # to resolve frontend assets and integration secrets, so a wrong value here reads from
@@ -124,10 +122,7 @@ resource "aws_ecs_task_definition" "reactive" {
         var.orchestrator_url != null ? [
           { name = "EWAKE_ORCHESTRATOR_URL", value = var.orchestrator_url }
         ] : [],
-        # Both only when set, so a deployment that uses neither keeps its task definition.
-        length(var.company.allowed_domains) > 1 ? [
-          { name = "ALLOWED_EMAIL_DOMAINS", value = join(",", slice(var.company.allowed_domains, 1, length(var.company.allowed_domains))) }
-        ] : [],
+        # Only when set, so a deployment that does not use it keeps its task definition.
         var.company.password_login ? [
           { name = "PASSWORD_LOGIN", value = "true" }
         ] : [],

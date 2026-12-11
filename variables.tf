@@ -37,14 +37,10 @@ variable "company" {
     # Keeps the username and password form next to the SSO connectors, for the
     # admin password in Secrets Manager. With no connector the form is always shown.
     password_login = optional(bool, false)
-    # Email domains whose users may sign in with SSO, your own domain first. The first
-    # person from one of them to sign in becomes the admin, so never list a public domain
+    # Email domains whose users may sign in with SSO, in any order. The first person
+    # from one of them to sign in becomes the admin, so never list a public domain
     # such as gmail.com.
-    allowed_domains = optional(list(string))
-    # Deprecated: the two settings that allowed_domains replaces. A later major version
-    # removes them.
-    domain                = optional(string)
-    allowed_email_domains = optional(list(string), [])
+    allowed_domains = list(string)
     # Your own Braintrust project, where agent traces go. See README → "Agent traces
     # in Braintrust". Unset sends traces nowhere.
     braintrust = optional(object({
@@ -66,27 +62,15 @@ variable "company" {
   }
 
   validation {
-    condition = (var.company.allowed_domains == null) != (var.company.domain == null) && (
-      var.company.allowed_domains == null || length(var.company.allowed_email_domains) == 0
-    )
-    error_message = "Set exactly one form: company.allowed_domains, or the deprecated company.domain with company.allowed_email_domains."
-  }
-
-  validation {
-    condition     = var.company.allowed_domains == null ? true : length(var.company.allowed_domains) > 0
+    condition     = length(var.company.allowed_domains) > 0
     error_message = "company.allowed_domains must list at least one email domain."
   }
 
   validation {
-    condition     = var.company.domain == null ? true : trimspace(var.company.domain) != ""
-    error_message = "company.domain must be a non-empty email domain."
-  }
-
-  validation {
     condition = alltrue([
-      for d in concat(coalesce(var.company.allowed_domains, []), var.company.allowed_email_domains) : can(regex("^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$", d))
+      for d in var.company.allowed_domains : can(regex("^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$", d))
     ])
-    error_message = "company.allowed_domains and company.allowed_email_domains take lowercase domains such as \"example.com\", without \"@\"."
+    error_message = "company.allowed_domains takes lowercase domains such as \"example.com\", without \"@\"."
   }
 }
 
@@ -222,6 +206,7 @@ variable "app_image_tag" {
     error_message = "app_image_tag must not be empty; an empty string is almost always an unexpanded variable."
   }
 
+  # Before 0.275.0 the seed reads a company domain, which this deployment does not send.
   # From 0.273.0 each release also pushes its tag to the three sidecar repositories, and
   # the sidecars pin app_image_tag. An older tag has no sidecar images to pull. (From
   # 0.270.0 the bootstrap Lambda fills the secrets; an older image starts with no database
@@ -229,13 +214,13 @@ variable "app_image_tag" {
   # checked. Terraform evaluates both sides of ||, so try() keeps regex() from failing on
   # such a tag.
   #
-  # The number is the version as major * 1000000 + minor * 1000 + patch: 0.273.0 is 273000.
+  # The number is the version as major * 1000000 + minor * 1000 + patch: 0.275.0 is 275000.
   validation {
     condition = !can(regex("^ewake-v\\d+\\.\\d+\\.\\d+$", var.app_image_tag)) || try(sum([
       for index, part in regex("^ewake-v(\\d+)\\.(\\d+)\\.(\\d+)$", var.app_image_tag) :
       tonumber(part) * pow(1000, 2 - index)
-    ]) >= 273000, false)
-    error_message = "This release needs app_image_tag ewake-v0.273.0 or later. From that version each release tags the sidecar images, which this deployment pins to app_image_tag. See UPGRADING.md."
+    ]) >= 275000, false)
+    error_message = "This release needs app_image_tag ewake-v0.275.0 or later. The seed of an older version needs a company domain, which this deployment no longer sends. See UPGRADING.md."
   }
 
   # From 1.0.0 the dashboard serves the CloudWatch MCP sidecar config at
