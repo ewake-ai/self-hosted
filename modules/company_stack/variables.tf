@@ -243,6 +243,12 @@ variable "sidecar_image_tag" {
   nullable    = false
 }
 
+variable "convert_old_flows" {
+  description = "Run the one-time conversion of the old flows after the dashboard starts (convert_old_flows.tf). True only for an image that holds its scripts: ewake-v1.0.0 or later."
+  type        = bool
+  nullable    = false
+}
+
 variable "reactive_service_image_uri" {
   description = "Fully-qualified image for the reactive ECS service, tagged with this deployment's channel. Distinct from lambdas/variables.tf's reactive_image_uri, which is the reactive Lambda. Only a brand-new deployment ever boots on it — CI owns the tag from the first deploy on."
   type        = string
