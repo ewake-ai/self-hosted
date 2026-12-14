@@ -243,9 +243,9 @@ variable "sidecar_image_tag" {
   nullable    = false
 }
 
-variable "convert_old_flows" {
-  description = "Run the one-time conversion of the old flows after the dashboard starts (convert_old_flows.tf). True only for an image that holds its scripts: ewake-v1.0.0 or later."
-  type        = bool
+variable "one_time_steps" {
+  description = "The one-time steps of an upgrade that this apply runs after the dashboard starts: for each step, the npm scripts of the application image, in order (one_time_steps.tf). The root passes the steps of its one_time_steps.tf, and none for an image from before ewake-v1.0.0."
+  type        = map(list(string))
   nullable    = false
 }
 

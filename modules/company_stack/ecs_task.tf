@@ -338,11 +338,14 @@ resource "terraform_data" "reactive_deploy" {
       # start a second deployment of the identical task.
       if [ "$current" = "$TASK_DEF" ]; then
         echo "reactive already on $${TASK_DEF##*/}"
-        exit 0
+      else
+        aws ecs update-service --cluster "$CLUSTER" --service "$SERVICE" \
+          --task-definition "$TASK_DEF" >/dev/null
+        echo "reactive rolling onto $${TASK_DEF##*/}"
       fi
-      aws ecs update-service --cluster "$CLUSTER" --service "$SERVICE" \
-        --task-definition "$TASK_DEF" >/dev/null
-      echo "reactive rolling onto $${TASK_DEF##*/}"
+      # Also when the service is on this revision already: an apply whose rollout failed
+      # leaves it there with no task of this revision that serves, and the next apply must
+      # not report it as done. A service that is stable returns at once.
       aws ecs wait services-stable --cluster "$CLUSTER" --services "$SERVICE"
     EOT
   }
