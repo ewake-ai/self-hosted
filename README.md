@@ -882,23 +882,41 @@ dashboard, not by Terraform. A new install has no schedules. See
 
 ## Updating
 
-Check out the repository tag you want, set `app_image_tag` to the version its
-release notes require, then:
+Check out the repository tag that the release notes name, then run the upgrade
+script with the release you want, with the AWS credentials of your `terraform apply`:
 
 ```sh
-terraform plan
-terraform apply
+./upgrade.sh ewake-v1.3.0
 ```
 
-The apply runs database migrations first, then rolls the service. Both are
-skipped when the image tag has not changed.
+The script:
+
+1. Checks Terraform, the AWS CLI, your credentials and the release you ask for.
+2. Takes a snapshot of the database.
+3. Applies each release that the path needs. From a release before `ewake-v1.0.0`,
+   it applies `ewake-v1.1.0` first: the start of that release converts data that
+   later releases no longer convert. For each release it sets `app_image_tag` in
+   `terraform.tfvars`, runs `terraform plan`, stops if the plan destroys or replaces
+   the database, the Neo4j volume or the load balancer, asks you to confirm, and
+   applies.
+4. Prints the version of each runtime, and the result of each one-time step.
+
+Each apply runs the database migrations first, then rolls the service, then runs
+the one-time steps of the release, such as the conversion of the old alert flows,
+routines and incident flows to the On-call setup. A one-time step runs once for each
+deployment.
+
+A run that fails can run again with the same command. It continues from the release
+that the dashboard runs. Pass `--yes` to apply without the question, and
+`--no-snapshot` to skip the snapshot when you took one yourself.
 
 `app_image_tag` pins the server, its migrations, every Lambda and the sidecars
 (Dex, log clustering and the CloudWatch MCP server), so the deployment moves as
 one version.
 
-Read [UPGRADING.md](UPGRADING.md) before upgrading an existing deployment, and
-always read the plan before applying.
+You can still upgrade by hand: set `app_image_tag`, then run `terraform plan` and
+`terraform apply`. Read [UPGRADING.md](UPGRADING.md) first, and always read the
+plan before you apply it.
 
 ## Tearing down
 

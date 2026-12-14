@@ -17,17 +17,29 @@ later.** From that version the dashboard reads the new variable `ALLOWED_DOMAINS
 and does not start without it. An earlier version of this repository does not set
 it.
 
-**From an application version before `ewake-v1.0.0`, do not go directly to
-`ewake-v1.3.0`.** Apply `ewake-v1.1.0` first and wait until the dashboard runs. Its
-start converts data that a later version no longer converts. Your alert agents,
-routines and incident flows also need a one-time conversion, which you run in the
-dashboard container. Contact Ewake before this upgrade. Choose a quiet time: the
-migrations rename columns while the old dashboard still runs, so some of its requests
-fail until the new one takes over.
+**From an application version before `ewake-v1.0.0`, use `./upgrade.sh`.** For
+example, from `ewake-v0.273.5`:
 
-**On `ewake-v0.273.5`, set `app_image_tag = "ewake-v1.1.0"` in the same apply as this
-version of the repository.** That release has no sidecar images, so the plan refuses
-it.
+```sh
+./upgrade.sh ewake-v1.3.0
+```
+
+The script applies `ewake-v1.1.0` first, then `ewake-v1.3.0`. The start of
+`ewake-v1.1.0` converts data that a later version no longer converts: it gives a
+title to each old run, and it renames the old run ids in the knowledge graph. The
+first apply on `ewake-v1.0.0` or later also converts your alert agents, routines and
+incident flows to the On-call setup, in a one-time ECS task. The script prints each
+setting that the conversion did not carry over. Set those again in the dashboard,
+under On-call. README → "Updating" says what else the script does.
+
+Choose a quiet time: the migrations rename columns while the old dashboard still
+runs, so some of its requests fail until the new one takes over.
+
+To do the same by hand, apply `app_image_tag = "ewake-v1.1.0"` with this version of
+the repository, and wait until the dashboard runs. Then apply `ewake-v1.3.0`. Do not
+go directly to `ewake-v1.3.0`. On `ewake-v0.273.5` the plan refuses the current tag,
+because that release has no sidecar images, so set `ewake-v1.1.0` in the same apply
+as this version of the repository.
 
 **Before you move to `ewake-v1.3.0`, check the list of domains.** From that version,
 only a person on a domain of your `terraform.tfvars` can sign in with SSO. Earlier
