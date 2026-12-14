@@ -429,6 +429,13 @@ locals {
   # so there is nothing to fall back to. It now pins the Lambda images too.
   app_image_tag = var.app_image_tag
 
+  # The release as one number, major * 1000000 + minor * 1000 + patch, as in the checks of
+  # app_image_tag. Null for a tag that is not a release, such as a build of your own.
+  app_version = try(sum([
+    for index, part in regex("^ewake-v(\\d+)\\.(\\d+)\\.(\\d+)$", var.app_image_tag) :
+    tonumber(part) * pow(1000, 2 - index)
+  ]), null)
+
   # Resolved once here and passed down, so the root output and the module cannot
   # disagree about which name this deployment answers on.
   company_host = coalesce(var.company_host, "${var.company.name}.${var.root_domain}")

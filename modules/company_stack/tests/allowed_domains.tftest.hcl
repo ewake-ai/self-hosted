@@ -62,6 +62,7 @@ variables {
   reactive_lambda_memory_mb      = 10240
   scheduled_lambda_memory_mb     = 4096
   llm_models                     = {}
+  one_time_steps                 = {}
 }
 
 run "two_domains" {

@@ -243,6 +243,12 @@ variable "sidecar_image_tag" {
   nullable    = false
 }
 
+variable "one_time_steps" {
+  description = "The one-time steps of an upgrade that this apply runs after the dashboard starts: for each step, the npm scripts of the application image, in order (one_time_steps.tf). The root passes the steps of its one_time_steps.tf, and none for an image from before ewake-v1.0.0."
+  type        = map(list(string))
+  nullable    = false
+}
+
 variable "reactive_service_image_uri" {
   description = "Fully-qualified image for the reactive ECS service, tagged with this deployment's channel. Distinct from lambdas/variables.tf's reactive_image_uri, which is the reactive Lambda. Only a brand-new deployment ever boots on it — CI owns the tag from the first deploy on."
   type        = string
