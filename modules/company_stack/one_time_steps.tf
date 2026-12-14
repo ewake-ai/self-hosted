@@ -38,23 +38,23 @@ resource "aws_ecs_task_definition" "one_time_step" {
   # The task role of the dashboard: the scripts write EventBridge schedules.
   task_role_arn = aws_iam_role.task.arn
 
-  # The dashboard container with its variables and secrets, without the sidecars.
+  # The dashboard container with its variables and secrets, without the sidecars. It comes
+  # from the local, not from aws_ecs_task_definition.reactive: see local.reactive_container.
   container_definitions = jsonencode([
-    for container in jsondecode(aws_ecs_task_definition.reactive.container_definitions) :
-    merge(container, {
+    merge(local.reactive_container, {
       portMappings = []
       command      = ["sh", "-c", local.one_time_command]
-      environment = concat(container.environment, [
+      environment = concat(local.reactive_container.environment, [
         { name = "ONE_TIME_SCRIPTS", value = join(" ", each.value) },
         # ts-node type-checks each script before it runs it, which needs about 2 GB. The
         # scripts are checked when Ewake builds them, so the check is skipped here.
         { name = "TS_NODE_TRANSPILE_ONLY", value = "true" },
       ])
       # The log group of the dashboard, under its own stream prefix.
-      logConfiguration = merge(container.logConfiguration, {
-        options = merge(container.logConfiguration.options, { awslogs-stream-prefix = "one-time" })
+      logConfiguration = merge(local.reactive_container.logConfiguration, {
+        options = merge(local.reactive_container.logConfiguration.options, { awslogs-stream-prefix = "one-time" })
       })
-    }) if container.name == "reactive"
+    })
   ])
 
   tags = local.tags

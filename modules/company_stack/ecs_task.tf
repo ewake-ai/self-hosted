@@ -54,6 +54,117 @@ locals {
       }
     })
   } : {}
+
+  # The dashboard container. A local, because each one-time step runs a copy of it
+  # (one_time_steps.tf). A copy must not come from the task definition resource: AWS returns
+  # the containers of a task definition with more fields than Terraform sent, so an apply that
+  # replaces the task definition fails with "Provider produced inconsistent final plan".
+  reactive_container = {
+    name = "reactive"
+    # A channel pointer, not the newest ECR tag: resolving the real tag made every plan after a code deploy replace this revision.
+    image     = var.reactive_service_image_uri
+    essential = true
+    portMappings = [
+      { containerPort = 3000, protocol = "tcp" }
+    ]
+    environment = concat([
+      { name = "NODE_ENV", value = "production" },
+      { name = "PORT", value = "3000" },
+      { name = "AWS_REGION", value = var.aws_region },
+      # Scheduler role ARNs are built from it.
+      { name = "AWS_ACCOUNT_ID", value = data.aws_caller_identity.current.account_id },
+      { name = "CLIENT", value = var.company.name },
+      { name = "ALLOWED_DOMAINS", value = join(",", var.company.allowed_domains) },
+      # An image older than ewake-v1.3.0 does not start without COMPANY_DOMAIN. It reads its first
+      # domain from the database, so ALLOWED_EMAIL_DOMAINS holds the whole list: people can then
+      # still sign in after a move back, also when the first entry is not the one of the database.
+      { name = "COMPANY_DOMAIN", value = var.company.allowed_domains[0] },
+      { name = "ALLOWED_EMAIL_DOMAINS", value = join(",", var.company.allowed_domains) },
+      # var.tenant_name, not terraform.workspace. This deployment uses no workspaces, so
+      # the workspace is the literal "default". TENANT is half the key the application uses
+      # to resolve frontend assets and integration secrets, so a wrong value here reads from
+      # a path that was never written and that iam.tf does not grant.
+      { name = "TENANT", value = var.tenant_name },
+      # Required at config import, and named for who reaches each. Identical behind a public
+      # ALB; a private one moves only the first onto its public entry point.
+      { name = "PUBLIC_INBOUND_BASE_URL", value = local.public_inbound_base_url },
+      { name = "DASHBOARD_BASE_URL", value = local.company_base_url },
+      { name = "INTERNAL_BASE_URL", value = local.company_base_url },
+      { name = "DD_SERVICE", value = "reactive" },
+      { name = "LAMBDA_QUEUE_URL", value = aws_sqs_queue.lambda.url },
+      { name = "LOG_CLUSTERING_SIDECAR_URL", value = local.log_clustering_sidecar_url },
+      # Not secrets, so they are plain values. Only the password comes from Secrets Manager.
+      { name = "NEO4J_URI", value = local.neo4j_uri },
+      { name = "NEO4J_USERNAME", value = local.neo4j_username },
+      ], [
+      # Dashboard API — low usage, and its ceiling doubles during a rolling
+      # deploy. The connection budget is shared across all runtimes.
+      { name = "POSTGRES_POOL_MAX", value = "3" },
+      # Reactive is an OIDC client of the dex sidecar; the id has to be the same one
+      # dex.tf registers as the static client.
+      { name = "DEX_CLIENT_ID", value = local.dex_client_id },
+      # The same origin the dex sidecar receives. Reactive sends the matching redirect_uri
+      # and verifies the issuer against it, and Dex compares the two byte-for-byte — one
+      # local feeding both containers is what keeps them from drifting apart.
+      { name = "SSO_BASE_URL", value = local.dex_base_url },
+      ],
+      var.orchestrator_url != null ? [
+        { name = "EWAKE_ORCHESTRATOR_URL", value = var.orchestrator_url }
+      ] : [],
+      # Only when set, so a deployment that does not use it keeps its task definition.
+      var.company.password_login ? [
+        { name = "PASSWORD_LOGIN", value = "true" }
+      ] : [],
+      local.reactive_container_env,
+      local._admin_notify_env,
+    [for name, id in local.llm_model_env : { name = name, value = id }])
+    secrets = concat(
+      # The same variables the sidecar gets, so the login page and Dex cannot disagree
+      # about which SSOs exist.
+      local.dex_connector_secrets,
+      [
+        { name = "DEX_CLIENT_SECRET", valueFrom = local.dex_client_secret_value_from },
+        { name = "POSTGRES_HOST", valueFrom = "${aws_secretsmanager_secret.company_db.arn}:host::" },
+        { name = "POSTGRES_PORT", valueFrom = "${aws_secretsmanager_secret.company_db.arn}:port::" },
+        { name = "POSTGRES_DB", valueFrom = "${aws_secretsmanager_secret.company_db.arn}:database::" },
+        { name = "POSTGRES_USER", valueFrom = "${aws_secretsmanager_secret.company_db.arn}:username::" },
+        { name = "POSTGRES_PASSWORD", valueFrom = "${aws_secretsmanager_secret.company_db.arn}:password::" },
+        { name = "NEO4J_PASSWORD", valueFrom = aws_secretsmanager_secret.company_neo4j_password.arn },
+      ],
+      local.is_byoc ? [
+        { name = "JWT_SECRET", valueFrom = "${one(aws_secretsmanager_secret.app[*].arn)}:JWT_SECRET::" },
+        ] : [
+        { name = "GRAFANA_USER_ID", valueFrom = "${one(data.aws_secretsmanager_secret.grafana[*].arn)}:grafana_user_id::" },
+        { name = "GRAFANA_API_KEY", valueFrom = "${one(data.aws_secretsmanager_secret.grafana[*].arn)}:grafana_api_key::" },
+        { name = "LANGSMITH_ENDPOINT", valueFrom = "${one(data.aws_secretsmanager_secret.langsmith[*].arn)}:ENDPOINT::" },
+        { name = "LANGSMITH_PROJECT", valueFrom = "${one(data.aws_secretsmanager_secret.langsmith[*].arn)}:PROJECT::" },
+        { name = "LANGSMITH_API_KEY", valueFrom = "${one(data.aws_secretsmanager_secret.langsmith[*].arn)}:API_KEY::" },
+        { name = "DD_API_KEY", valueFrom = var.datadog_api_key_secret_arn },
+      ],
+      var.jwt_secret_arn != null ? [
+        { name = "JWT_SECRET", valueFrom = "${var.jwt_secret_arn}:SECRET::" },
+      ] : [],
+      local.orchestrator_secret_value_from != null ? [
+        { name = "ORCHESTRATOR_SECRET", valueFrom = local.orchestrator_secret_value_from },
+      ] : [],
+      var.notion_secret_arn != null ? [
+        { name = "NOTION_CLIENT_ID", valueFrom = "${var.notion_secret_arn}:CLIENT_ID::" },
+        { name = "NOTION_CLIENT_SECRET", valueFrom = "${var.notion_secret_arn}:CLIENT_SECRET::" },
+      ] : [],
+      var.slack_secret_arn != null ? [
+        { name = "SLACK_CLIENT_ID", valueFrom = "${var.slack_secret_arn}:CLIENT_ID::" },
+        { name = "SLACK_CLIENT_SECRET", valueFrom = "${var.slack_secret_arn}:CLIENT_SECRET::" },
+        { name = "SLACK_AUTH_URL", valueFrom = "${var.slack_secret_arn}:AUTH_URL::" },
+    ] : [])
+    logConfiguration = {
+      logDriver = "awslogs"
+      options = {
+        awslogs-group         = aws_cloudwatch_log_group.ecs_reactive.name
+        awslogs-region        = var.aws_region
+        awslogs-stream-prefix = "reactive"
+      }
+    }
+  }
 }
 
 resource "aws_cloudwatch_log_group" "ecs_reactive" {
@@ -74,114 +185,7 @@ resource "aws_ecs_task_definition" "reactive" {
   execution_role_arn       = aws_iam_role.task.arn
   task_role_arn            = aws_iam_role.task.arn
 
-  container_definitions = jsonencode(concat([
-    {
-      name = "reactive"
-      # A channel pointer, not the newest ECR tag: resolving the real tag made every plan after a code deploy replace this revision.
-      image     = var.reactive_service_image_uri
-      essential = true
-      portMappings = [
-        { containerPort = 3000, protocol = "tcp" }
-      ]
-      environment = concat([
-        { name = "NODE_ENV", value = "production" },
-        { name = "PORT", value = "3000" },
-        { name = "AWS_REGION", value = var.aws_region },
-        # Scheduler role ARNs are built from it.
-        { name = "AWS_ACCOUNT_ID", value = data.aws_caller_identity.current.account_id },
-        { name = "CLIENT", value = var.company.name },
-        { name = "ALLOWED_DOMAINS", value = join(",", var.company.allowed_domains) },
-        # An image older than ewake-v1.3.0 does not start without COMPANY_DOMAIN. It reads its first
-        # domain from the database, so ALLOWED_EMAIL_DOMAINS holds the whole list: people can then
-        # still sign in after a move back, also when the first entry is not the one of the database.
-        { name = "COMPANY_DOMAIN", value = var.company.allowed_domains[0] },
-        { name = "ALLOWED_EMAIL_DOMAINS", value = join(",", var.company.allowed_domains) },
-        # var.tenant_name, not terraform.workspace. This deployment uses no workspaces, so
-        # the workspace is the literal "default". TENANT is half the key the application uses
-        # to resolve frontend assets and integration secrets, so a wrong value here reads from
-        # a path that was never written and that iam.tf does not grant.
-        { name = "TENANT", value = var.tenant_name },
-        # Required at config import, and named for who reaches each. Identical behind a public
-        # ALB; a private one moves only the first onto its public entry point.
-        { name = "PUBLIC_INBOUND_BASE_URL", value = local.public_inbound_base_url },
-        { name = "DASHBOARD_BASE_URL", value = local.company_base_url },
-        { name = "INTERNAL_BASE_URL", value = local.company_base_url },
-        { name = "DD_SERVICE", value = "reactive" },
-        { name = "LAMBDA_QUEUE_URL", value = aws_sqs_queue.lambda.url },
-        { name = "LOG_CLUSTERING_SIDECAR_URL", value = local.log_clustering_sidecar_url },
-        # Not secrets, so they are plain values. Only the password comes from Secrets Manager.
-        { name = "NEO4J_URI", value = local.neo4j_uri },
-        { name = "NEO4J_USERNAME", value = local.neo4j_username },
-        ], [
-        # Dashboard API — low usage, and its ceiling doubles during a rolling
-        # deploy. The connection budget is shared across all runtimes.
-        { name = "POSTGRES_POOL_MAX", value = "3" },
-        # Reactive is an OIDC client of the dex sidecar; the id has to be the same one
-        # dex.tf registers as the static client.
-        { name = "DEX_CLIENT_ID", value = local.dex_client_id },
-        # The same origin the dex sidecar receives. Reactive sends the matching redirect_uri
-        # and verifies the issuer against it, and Dex compares the two byte-for-byte — one
-        # local feeding both containers is what keeps them from drifting apart.
-        { name = "SSO_BASE_URL", value = local.dex_base_url },
-        ],
-        var.orchestrator_url != null ? [
-          { name = "EWAKE_ORCHESTRATOR_URL", value = var.orchestrator_url }
-        ] : [],
-        # Only when set, so a deployment that does not use it keeps its task definition.
-        var.company.password_login ? [
-          { name = "PASSWORD_LOGIN", value = "true" }
-        ] : [],
-        local.reactive_container_env,
-        local._admin_notify_env,
-      [for name, id in local.llm_model_env : { name = name, value = id }])
-      secrets = concat(
-        # The same variables the sidecar gets, so the login page and Dex cannot disagree
-        # about which SSOs exist.
-        local.dex_connector_secrets,
-        [
-          { name = "DEX_CLIENT_SECRET", valueFrom = local.dex_client_secret_value_from },
-          { name = "POSTGRES_HOST", valueFrom = "${aws_secretsmanager_secret.company_db.arn}:host::" },
-          { name = "POSTGRES_PORT", valueFrom = "${aws_secretsmanager_secret.company_db.arn}:port::" },
-          { name = "POSTGRES_DB", valueFrom = "${aws_secretsmanager_secret.company_db.arn}:database::" },
-          { name = "POSTGRES_USER", valueFrom = "${aws_secretsmanager_secret.company_db.arn}:username::" },
-          { name = "POSTGRES_PASSWORD", valueFrom = "${aws_secretsmanager_secret.company_db.arn}:password::" },
-          { name = "NEO4J_PASSWORD", valueFrom = aws_secretsmanager_secret.company_neo4j_password.arn },
-        ],
-        local.is_byoc ? [
-          { name = "JWT_SECRET", valueFrom = "${one(aws_secretsmanager_secret.app[*].arn)}:JWT_SECRET::" },
-          ] : [
-          { name = "GRAFANA_USER_ID", valueFrom = "${one(data.aws_secretsmanager_secret.grafana[*].arn)}:grafana_user_id::" },
-          { name = "GRAFANA_API_KEY", valueFrom = "${one(data.aws_secretsmanager_secret.grafana[*].arn)}:grafana_api_key::" },
-          { name = "LANGSMITH_ENDPOINT", valueFrom = "${one(data.aws_secretsmanager_secret.langsmith[*].arn)}:ENDPOINT::" },
-          { name = "LANGSMITH_PROJECT", valueFrom = "${one(data.aws_secretsmanager_secret.langsmith[*].arn)}:PROJECT::" },
-          { name = "LANGSMITH_API_KEY", valueFrom = "${one(data.aws_secretsmanager_secret.langsmith[*].arn)}:API_KEY::" },
-          { name = "DD_API_KEY", valueFrom = var.datadog_api_key_secret_arn },
-        ],
-        var.jwt_secret_arn != null ? [
-          { name = "JWT_SECRET", valueFrom = "${var.jwt_secret_arn}:SECRET::" },
-        ] : [],
-        local.orchestrator_secret_value_from != null ? [
-          { name = "ORCHESTRATOR_SECRET", valueFrom = local.orchestrator_secret_value_from },
-        ] : [],
-        var.notion_secret_arn != null ? [
-          { name = "NOTION_CLIENT_ID", valueFrom = "${var.notion_secret_arn}:CLIENT_ID::" },
-          { name = "NOTION_CLIENT_SECRET", valueFrom = "${var.notion_secret_arn}:CLIENT_SECRET::" },
-        ] : [],
-        var.slack_secret_arn != null ? [
-          { name = "SLACK_CLIENT_ID", valueFrom = "${var.slack_secret_arn}:CLIENT_ID::" },
-          { name = "SLACK_CLIENT_SECRET", valueFrom = "${var.slack_secret_arn}:CLIENT_SECRET::" },
-          { name = "SLACK_AUTH_URL", valueFrom = "${var.slack_secret_arn}:AUTH_URL::" },
-      ] : [])
-      logConfiguration = {
-        logDriver = "awslogs"
-        options = {
-          awslogs-group         = aws_cloudwatch_log_group.ecs_reactive.name
-          awslogs-region        = var.aws_region
-          awslogs-stream-prefix = "reactive"
-        }
-      }
-    }
-    ],
+  container_definitions = jsonencode(concat([local.reactive_container],
     local.is_byoc ? [] : [
       {
         name      = "datadog-agent"
