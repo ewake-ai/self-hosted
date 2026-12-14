@@ -23,7 +23,7 @@ variable "github_app_client_id" {
   nullable    = true
 
   validation {
-    condition     = var.github_app_client_id == null || trimspace(var.github_app_client_id) != ""
+    condition     = var.github_app_client_id == null ? true : trimspace(var.github_app_client_id) != ""
     error_message = "github_app_client_id is blank. Pass null to register the App from the dashboard instead — a blank string is almost always an unexpanded variable."
   }
 }
@@ -49,7 +49,7 @@ variable "github_app_private_key" {
   nullable    = true
 
   validation {
-    condition     = var.github_app_private_key == null || trimspace(var.github_app_private_key) != ""
+    condition     = var.github_app_private_key == null ? true : trimspace(var.github_app_private_key) != ""
     error_message = "github_app_private_key is blank. Pass null to register the App from the dashboard instead — a blank string is almost always an unexpanded variable."
   }
 
@@ -69,7 +69,7 @@ variable "github_app_webhook_secret" {
   nullable    = true
 
   validation {
-    condition     = var.github_app_webhook_secret == null || trimspace(var.github_app_webhook_secret) != ""
+    condition     = var.github_app_webhook_secret == null ? true : trimspace(var.github_app_webhook_secret) != ""
     error_message = "github_app_webhook_secret is blank. Pass null to run without a webhook — a blank string is almost always an unexpanded variable."
   }
 

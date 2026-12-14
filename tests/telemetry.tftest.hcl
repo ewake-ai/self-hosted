@@ -10,7 +10,7 @@ variables {
   acm_certificate_arn = "arn:aws:acm:eu-west-3:123456789012:certificate/00000000-0000-0000-0000-000000000000"
   azs                 = ["eu-west-3a", "eu-west-3b"]
   company = {
-    name = "acme", public_id = "acme", domain = "acme.com"
+    name = "acme", public_id = "acme", allowed_domains = ["acme.com"]
   }
 }
 

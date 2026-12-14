@@ -15,7 +15,7 @@ mock_provider "aws" {
 
 variables {
   company = {
-    name     = "acme", public_id = "acme", domain = "acme.com", cpu = 1024, memory = 2048, desired_count = 1
+    name     = "acme", public_id = "acme", allowed_domains = ["acme.com"], cpu = 1024, memory = 2048, desired_count = 1
     features = { elasticsearch = false, langsmith = false, ambient = false }
   }
   project_name                   = "ewake"
@@ -23,6 +23,7 @@ variables {
   root_domain                    = "ewake.acme.com"
   aws_region                     = "eu-west-3"
   common_tags                    = {}
+  one_time_steps                 = {}
   vpc_id                         = "vpc-1"
   private_subnets                = ["subnet-1", "subnet-2"]
   ecs_cluster_arn                = "arn:aws:ecs:eu-west-3:123456789012:cluster/acme"

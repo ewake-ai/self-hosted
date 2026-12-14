@@ -59,12 +59,239 @@ README → "Telemetry" changes in the same tag. Read the table of the tag you mo
 to before you apply. If you do not want the new metric, remove its group from
 `metrics` before the upgrade.
 
+## From a release before ewake-v1.0.0
+
+This is the whole path from a release such as `ewake-v0.273.5` to `ewake-v1.3.0`.
+`./upgrade.sh` does the applies. You do the checks before it and after it.
+
+### Before the upgrade
+
+1. **The database runs Postgres 18 or later.** The migrations of `ewake-v1.0.0` need
+   it. The instance that this repository creates is on 18. If you set
+   `existing_database`, upgrade your instance first. The script reads the version and
+   stops on an older one.
+2. **Each email domain that your people sign in with is in your `terraform.tfvars`.**
+   From `ewake-v1.3.0`, only those domains can sign in with SSO. "One list of email
+   domains" below has the command that lists the domains of your users. The script
+   prints the list that it will apply before it asks you to confirm.
+3. **The deployment has an admin.** The same section says how the rule for the first
+   admin changes.
+4. **You have the repository version that the release notes name**, and Terraform
+   1.11 or later. If you come from a version of this repository before "One-time:
+   secret values leave the Terraform state" below, the first apply does that change
+   too. Read that section: you cannot go back to an earlier version of the repository
+   after that apply.
+5. **Choose a quiet time.** The migrations rename columns while the old dashboard
+   still runs, so some of its requests fail until the new one takes over.
+
+### The upgrade
+
+```sh
+./upgrade.sh ewake-v1.3.0
+```
+
+The script takes a snapshot of the database, then applies `ewake-v1.1.0`, then
+`ewake-v1.3.0`. It shows the summary of each plan and asks you to confirm each apply.
+README → "Updating" has its options.
+
+- The start of `ewake-v1.1.0` converts data that a later release no longer converts.
+  It gives a title to each old run, and it renames the old run ids in the knowledge
+  graph. The script reads the log of that start, and it does not go on to
+  `ewake-v1.3.0` if a conversion failed.
+- The first apply also runs the one-time steps (README → "One-time steps").
+  `old-flows` converts your alert agents, routines and incident flows to the On-call
+  setup. `feedback-votes` writes the old thumb clicks as votes.
+
+The script uses the region of `aws_region` in your variables file for its own AWS
+calls. It works on the Terraform workspace that is selected, and prints its name.
+
+### After the upgrade
+
+1. **Set again each setting that the script lists** under "Settings of your old flows
+   that the On-call setup cannot hold", in the dashboard under On-call. A flow that
+   lost a condition now starts an investigation for more alerts than before. A flow
+   that lost its custom prompt runs without it. The upgrade does not change the rows of
+   your old flows in the database, so a value can be read again later.
+2. **Sign in with SSO**, with a person of each domain if you have more than one.
+3. **Open On-call** and check your alert sources, your routines and their schedules,
+   and the incident setup. Open one old investigation: it must have a title.
+4. Keep the snapshot until these checks pass. Its name is in the output of the script.
+
+The old thumb clicks can be missing as votes in the feedback pages after the upgrade.
+The clicks stay in the database.
+
+### If the script stops
+
+The script says what stopped it. Fix the cause, then run the same command again with
+`--no-snapshot`. It reads the release that the dashboard serves, and continues from
+there. It never applies a plan that destroys or replaces the database, the Neo4j
+volume or the load balancer.
+
+| The script says                                       | What to do                                                                                           |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `terraform plan failed`                               | Read the error, and the section of this file that names the variable or the check.                   |
+| `The one-time step <name> exited 1`                   | Read its log, stream prefix `one-time`. Run the command again: only the step that failed runs again. |
+| `The start of ewake-v1.1.0 logged the lines above`    | Restart the dashboard with the two commands that the script prints, then run the command again.      |
+| `the apply ended, but the dashboard serves ...`       | The new tasks did not start. Read the events of the ECS service and the log of the dashboard.        |
+| `these functions do not run ...`                      | Run `terraform plan`. It shows the functions that the apply did not update.                          |
+| `An earlier run stopped with no time to put ... back` | Nothing. The script found the copy of your variables file from that run, and put it back.            |
+
+A run that you stop with Ctrl-C leaves `terraform.tfvars` on the last release that the
+run started to apply, or as the run found it. A plan log, `upgrade-<release>.tfplan.log`,
+stays beside the script after a run that stopped. `.gitignore` names these files.
+
+### From a pipeline
+
+The script needs your variables file and your state on one machine. If a pipeline
+runs your `terraform apply`, do the same steps as two applies of this version of the
+repository:
+
+1. Take a snapshot of the database.
+2. Apply with `app_image_tag = "ewake-v1.1.0"`. Do not go directly to `ewake-v1.3.0`.
+   On `ewake-v0.273.5` the plan refuses the current tag, because that release has no
+   sidecar images, so the first apply sets this version of the repository and
+   `ewake-v1.1.0` together.
+3. Check the start of the dashboard. This command must print nothing:
+
+   ```sh
+   aws logs filter-log-events \
+     --log-group-name /ewake/<tenant_name>/<company.name>/reactive \
+     --log-stream-name-prefix reactive/reactive \
+     --filter-pattern '?"Failed to fill the run titles" ?"Failed to rewrite the claim evidence"' \
+     --query 'events[].message' --output text
+   ```
+
+   If it prints a line, restart the dashboard service and check again. Do not go on
+   while a line comes back: `ewake-v1.3.0` cannot do these conversions.
+
+4. Read the losses of the conversion, and set them again in the dashboard:
+
+   ```sh
+   aws logs filter-log-events \
+     --log-group-name /ewake/<tenant_name>/<company.name>/reactive \
+     --log-stream-name-prefix one-time \
+     --filter-pattern '"not carried over"' --query 'events[].message' --output text
+   ```
+
+5. Apply with `app_image_tag = "ewake-v1.3.0"`.
+6. Do the checks of "After the upgrade".
+
+### If you converted the old flows by hand
+
+The apply runs the conversion once for each deployment. If you ran
+`npm run convert:old-flows` by hand before, and then changed or deleted a converted
+alert trigger, a second run adds the first form of that trigger again. Set
+`one_time_steps_done = ["old-flows"]` in your variables file, so that the apply does
+not run the step.
+
+## One list of email domains: allowed_domains
+
+**Move to this version before you set `app_image_tag` to `ewake-v1.3.0` or
+later.** From that version the dashboard reads the new variable `ALLOWED_DOMAINS`
+and does not start without it. An earlier version of this repository does not set
+it.
+
+**From an application version before `ewake-v1.0.0`, follow "From a release before
+ewake-v1.0.0" above.** It has the order of the steps, and this section has the detail
+of the domains.
+
+**Before you move to `ewake-v1.3.0`, check the list of domains.** From that version,
+only a person on a domain of your `terraform.tfvars` can sign in with SSO. Earlier
+versions read your first domain from the database, where the first install wrote it.
+If someone changed `company.domain` after the install, the two can differ. Open a
+shell in the dashboard container. It needs the Session Manager plugin of the AWS CLI:
+
+```sh
+TASK=$(aws ecs list-tasks --cluster <tenant_name> --service-name <company.name> \
+  --desired-status RUNNING --query 'taskArns[0]' --output text)
+aws ecs execute-command --cluster <tenant_name> --task "$TASK" \
+  --container reactive --interactive --command "sh"
+```
+
+Then list the domain that the install wrote, and the domains of your users:
+
+```sh
+cd /app && node -e '
+const { Client } = require("pg")
+const { POSTGRES_HOST: host, POSTGRES_PORT: port, POSTGRES_DB: database, POSTGRES_USER: user, POSTGRES_PASSWORD: password } = process.env
+const client = new Client({ host, port, database, user, password, ssl: { rejectUnauthorized: false } })
+client.connect()
+  .then(() => client.query("SELECT domain AS install_domain FROM auth.companies"))
+  .then(({ rows }) => console.table(rows))
+  .then(() => client.query("SELECT split_part(email, chr(64), 2) AS user_domain, count(*) AS users FROM auth.users GROUP BY 1"))
+  .then(({ rows }) => console.table(rows))
+  .finally(() => client.end())
+'
+```
+
+Each domain that your people sign in with must be in the list. `ewake.ai` is always
+allowed, so do not add it.
+
+You do not have to change the form of the setting for this upgrade. `company.domain`
+and `company.allowed_email_domains` still work. A later major version removes them, so
+replace them when you can:
+
+```hcl
+company = {
+  # Before:
+  #   domain                = "yourcompany.com"
+  #   allowed_email_domains = ["example-subsidiary.com"]
+  allowed_domains = ["yourcompany.com", "example-subsidiary.com"]
+}
+```
+
+Put the value of `domain` first, in lowercase. Then this change alone gives an empty
+plan, unless `domain` had a capital letter. Set one form and not both: the plan
+refuses both.
+
+The plan of the upgrade shows three changes of variables. `ALLOWED_DOMAINS` is added
+to the dashboard task definition and to the agent Lambda. `ALLOWED_EMAIL_DOMAINS` of
+the dashboard now holds the whole list. `COMPANY_DOMAIN` is removed from the agent
+Lambda, which does not read it. The apply restarts the dashboard once.
+
+**Moving back.** The dashboard still gets the variables that an older version reads,
+with every domain of the list, so people can still sign in after a move from
+`ewake-v1.3.0` to `ewake-v1.1.0`. The database stops a longer move. Do not move
+from a 1.x version back to a version before `ewake-v1.0.0`: the older version starts,
+but it fails on the columns that the migrations renamed. Take a snapshot of the
+database before the upgrade, and contact Ewake if you need to go back.
+
+**The rule for the first admin changes with `ewake-v1.3.0`.** The first person who
+signs in with SSO becomes the admin, on any domain of the list, when the deployment
+has no user yet. Users of Ewake do not count. Before, the first person of
+`company.domain` became the admin, also when people of another domain had signed in
+already. Existing users keep their roles. If your deployment has users and no admin,
+make someone admin before the upgrade. If it has no users, check that you trust each
+domain of the list.
+
+## The CloudWatch MCP sidecar reads its config from /api/v1
+
+This applies only to a deployment with `features.cloudwatchMcpSidecar` on. With
+the sidecar off, the plan does not check the version and shows no change for it.
+
+With the sidecar on, set `app_image_tag = "ewake-v1.0.0"` or later before you run
+`terraform plan`. The plan refuses an older release tag.
+
+The CloudWatch MCP sidecar reads its config from the dashboard. From
+`ewake-v1.0.0`, the dashboard serves it at
+`/api/v1/integrations/cloudwatch/mcp-config`, and the sidecar now reads that
+path. An older dashboard refuses the request, so the sidecar would exit.
+
+The plan shows one change in the dashboard task definition:
+`REACTIVE_CONFIG_URL` of the `cloudwatch-mcp` container. The apply creates a new
+task definition, so the dashboard service restarts once, also when you keep the
+same `app_image_tag`.
+
+A later release removes the old path, `/internal/cloudwatch-mcp-config`. Apply
+this change before you move to that release, or the sidecar stops.
+
 ## The sidecars now follow app_image_tag
 
 Set `app_image_tag = "ewake-v0.273.0"` or later before you run `terraform plan`.
 The plan refuses an older release tag, because older releases did not tag the
 sidecar images. A deployment that is already on `ewake-v0.273.0` or later needs no
-other action.
+other action, except on `ewake-v0.273.5`. That release has no sidecar images, so the
+plan refuses it: set `ewake-v1.1.0` in the same apply.
 
 A tag that is not a release tag (not `ewake-vX.Y.Z`) skips this check. Such a tag
 must exist in the Dex, log-clustering and CloudWatch MCP repositories, as well as

@@ -3,7 +3,6 @@ variable "company" {
   type = object({
     name          = string
     public_id     = string
-    domain        = string
     cpu           = number
     memory        = number
     desired_count = number
@@ -14,8 +13,8 @@ variable "company" {
     sso_connectors = optional(list(string), [])
     # Keeps the password form next to the SSO connectors. Without connectors it is always on.
     password_login = optional(bool, false)
-    # Email domains, besides `domain`, whose users may sign in with SSO. They never become admin.
-    allowed_email_domains = optional(list(string), [])
+    # Email domains whose users may sign in with SSO, the company's own domain first.
+    allowed_domains = list(string)
     # The customer's own Braintrust, where agent traces go. The key is a plain-string secret the
     # customer creates. app_url is the data plane API URL, only when the SDK must reach it alone.
     braintrust = optional(object({
@@ -32,8 +31,8 @@ variable "company" {
   })
 
   validation {
-    condition     = trimspace(var.company.domain) != ""
-    error_message = "company.domain must be a non-empty email domain."
+    condition     = length(var.company.allowed_domains) > 0
+    error_message = "company.allowed_domains must list at least one email domain."
   }
 
   validation {
@@ -241,6 +240,12 @@ variable "ecr_repository_urls" {
 variable "sidecar_image_tag" {
   description = "ECR tag of the Dex, log-clustering and CloudWatch MCP sidecar images. The root passes app_image_tag, so the sidecars move with the server. Ewake's :latest moves with Ewake's pre-release builds."
   type        = string
+  nullable    = false
+}
+
+variable "one_time_steps" {
+  description = "The one-time steps of an upgrade that this apply runs after the dashboard starts: for each step, the npm scripts of the application image, in order (one_time_steps.tf). The root passes the steps of its one_time_steps.tf, and none for an image from before ewake-v1.0.0."
+  type        = map(list(string))
   nullable    = false
 }
 

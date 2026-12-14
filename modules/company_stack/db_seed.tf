@@ -21,7 +21,7 @@ resource "aws_lambda_invocation" "seed_company" {
     admin_secret_arn = aws_secretsmanager_secret.app[0].arn
     company = {
       name      = var.company.name
-      domain    = var.company.domain
+      domain    = var.company.allowed_domains[0]
       public_id = var.company.public_id
     }
   })

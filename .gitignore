@@ -6,6 +6,10 @@
 errored.tfstate
 *.tfplan
 
+# What upgrade.sh writes: the text of each plan, and its copy of your variables file while it runs.
+upgrade-*.tfplan.log
+*.before-ewake-v*
+
 # Your own values. terraform.tfvars.example is the template; your real file stays local.
 *.auto.tfvars
 terraform.tfvars

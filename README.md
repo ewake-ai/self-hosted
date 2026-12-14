@@ -150,12 +150,13 @@ tenant_name = "yourcompany"
 company = {
   name      = "yourcompany"
   public_id = "yourcompany"
-  domain    = "yourcompany.com"
+
+  allowed_domains = ["yourcompany.com"]
 
   sso_connectors = ["google"]
 }
 
-app_image_tag  = "ewake-v0.273.0"
+app_image_tag  = "ewake-v1.0.0"
 root_domain    = "ewake.example.com"
 hosted_zone_id = "Z0123456789ABCDEFGHIJ"
 azs            = ["eu-west-3a", "eu-west-3b"]
@@ -609,23 +610,38 @@ company = {
 }
 ```
 
-**Other email domains.** SSO admits users of `company.domain`. To also admit
-users of other domains, for example a subsidiary or a contractor, list them.
-Their users sign in as members and never become admin:
+**Email domains.** SSO admits users of the domains in `company.allowed_domains`.
+Put your own domain first, then any other domain, for example a subsidiary or a
+contractor:
 
 ```hcl
 company = {
   # ...
-  allowed_email_domains = ["example-subsidiary.com"]
+  allowed_domains = ["yourcompany.com", "example-subsidiary.com"]
 }
 ```
 
-For a Google connector, also add these domains to `hostedDomains` in its
+The first person to sign in with SSO becomes the admin of the deployment, on any
+domain of the list, when it has no other user yet. Each person after them signs in
+as a member. So sign in yourself before you share the URL, and never list a public
+domain such as `gmail.com`.
+
+Before `ewake-v1.3.0`, only a person of the first domain can become the admin, and
+the dashboard keeps the first domain of the install. So on an older version, do not
+change the first entry of the list: add each new domain after it. On any version, a
+change of the first entry also runs the seed again. The seed sets the
+`ewake@ewake.ai` user back to active, to admin and to the password in the secret.
+
+For a Google connector, also add each domain to `hostedDomains` in its
 connector JSON, or Dex refuses them at sign-in.
 
-`allowed_email_domains` needs `app_image_tag` `ewake-v0.240.0` or later, and
+More than one domain needs `app_image_tag` `ewake-v0.240.0` or later, and
 `password_login` needs `ewake-v0.243.0` or later. An older version ignores them.
 Apply, then redeploy as in step 3.
+
+`company.domain` and `company.allowed_email_domains` are the older form of this
+list. They still work, and a later major version removes them. See
+[UPGRADING.md](UPGRADING.md).
 
 ### Connect integrations
 
@@ -1042,23 +1058,67 @@ dashboard, not by Terraform. A new install has no schedules. See
 
 ## Updating
 
-Check out the repository tag you want, set `app_image_tag` to the version its
-release notes require, then:
+Read [UPGRADING.md](UPGRADING.md) for the release you move to. Then check out the
+repository tag that the release notes name, and run the upgrade script with the
+release you want, with the AWS credentials of your `terraform apply`:
 
 ```sh
-terraform plan
-terraform apply
+./upgrade.sh ewake-v1.3.0
 ```
 
-The apply runs database migrations first, then rolls the service. Both are
-skipped when the image tag has not changed.
+The script:
+
+1. Checks Terraform, the AWS CLI, your credentials, the version of the database and
+   the release you ask for. It reads the names and the region of the deployment from
+   your `terraform.tfvars`.
+2. Takes a snapshot of the database.
+3. Applies each release that the path needs. From a release before `ewake-v1.0.0`,
+   it applies `ewake-v1.1.0` first: the start of that release converts data that
+   later releases no longer convert. For each release it sets `app_image_tag` in
+   `terraform.tfvars`, runs `terraform plan`, stops if the plan destroys or replaces
+   the database, the Neo4j volume or the load balancer, asks you to confirm, and
+   applies. After each apply it checks that the dashboard runs the release.
+4. Prints the result of each one-time step, and checks that each runtime runs the
+   release.
+
+Each apply runs the database migrations first, then rolls the service, then runs
+the one-time steps that are left.
+
+A run that fails can run again with the same command. It continues from the release
+that the dashboard runs. Each run takes a new snapshot, so pass `--no-snapshot` to a
+second run. When a run stops, `terraform.tfvars` names the last release that the run
+started to apply, or it is as the run found it.
+
+| Option              | What it does                                                      |
+| ------------------- | ----------------------------------------------------------------- |
+| `--var-file <file>` | Reads another variables file. Default: `terraform.tfvars`.        |
+| `--yes`             | Applies without the question.                                     |
+| `--no-snapshot`     | Skips the snapshot. Use it when you took one yourself.            |
+
+The script works on the Terraform workspace and the backend of your checkout, and it
+needs your variables file on the machine. It writes `app_image_tag` to that file, so
+commit the file afterwards if you keep it in a repository. If you apply from a
+pipeline, UPGRADING.md → "From a pipeline" has the same steps as applies.
 
 `app_image_tag` pins the server, its migrations, every Lambda and the sidecars
 (Dex, log clustering and the CloudWatch MCP server), so the deployment moves as
 one version.
 
-Read [UPGRADING.md](UPGRADING.md) before upgrading an existing deployment, and
-always read the plan before applying.
+### One-time steps
+
+A one-time step is a script of the release that converts data, such as the
+conversion of the old alert flows, routines and incident flows to the On-call setup.
+[one_time_steps.tf](one_time_steps.tf) lists them. The first apply on a release that
+has the script runs each step in its own ECS task, after the dashboard runs the
+release. A step runs once for each deployment. If a step fails, the apply fails, and
+the next apply runs that step again. Its log is in the log group of the dashboard,
+under the stream prefix `one-time`.
+
+If you ran a step by hand before, name it so that the apply does not run it again:
+
+```hcl
+one_time_steps_done = ["old-flows"]
+```
 
 ## Tearing down
 
