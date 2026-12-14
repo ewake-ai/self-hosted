@@ -38,6 +38,7 @@ variables {
   root_domain                    = "ewake.acme.com"
   aws_region                     = "eu-west-3"
   common_tags                    = {}
+  telemetry_destinations         = []
   vpc_id                         = "vpc-1"
   private_subnets                = ["subnet-1", "subnet-2"]
   ecs_cluster_arn                = "arn:aws:ecs:eu-west-3:123456789012:cluster/acme"

@@ -117,7 +117,8 @@ locals {
       ] : [],
       local.reactive_container_env,
       local._admin_notify_env,
-    [for name, id in local.llm_model_env : { name = name, value = id }])
+      [for name, id in local.llm_model_env : { name = name, value = id }],
+    [for name, value in local.telemetry_env : { name = name, value = value }])
     secrets = concat(
       # The same variables the sidecar gets, so the login page and Dex cannot disagree
       # about which SSOs exist.
@@ -147,6 +148,7 @@ locals {
       local.orchestrator_secret_value_from != null ? [
         { name = "ORCHESTRATOR_SECRET", valueFrom = local.orchestrator_secret_value_from },
       ] : [],
+      [for name, reference in local.telemetry_secret_env : { name = name, valueFrom = reference }],
       var.notion_secret_arn != null ? [
         { name = "NOTION_CLIENT_ID", valueFrom = "${var.notion_secret_arn}:CLIENT_ID::" },
         { name = "NOTION_CLIENT_SECRET", valueFrom = "${var.notion_secret_arn}:CLIENT_SECRET::" },

@@ -39,7 +39,7 @@ locals {
     # here — and without it the survey treats the estate as having no connected region and skips
     # every run.
     CLOUDWATCH_MCP_SERVER_URL = var.cloudwatch_mcp_url
-  } : {}, var.datadog_base_env, local.langsmith_env, var.llm_model_env, var.braintrust_env)
+  } : {}, var.datadog_base_env, local.langsmith_env, var.llm_model_env, var.braintrust_env, var.telemetry_env)
 
   # Agentless because this is the one runtime with neither an agent nor an extension to carry remote config.
   flag_env = var.datadog_enabled ? {

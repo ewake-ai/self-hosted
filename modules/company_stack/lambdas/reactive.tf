@@ -82,6 +82,7 @@ resource "aws_lambda_function" "reactive_processor" {
       } : {},
       var.llm_model_env,
       var.braintrust_env,
+      var.telemetry_env,
       {
         LOG_CLUSTERING_SIDECAR_URL = var.log_clustering_sidecar_url
       }

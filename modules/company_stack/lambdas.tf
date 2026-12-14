@@ -47,6 +47,7 @@ locals {
     local.orchestrator_secret_value_from != null ? {
       ORCHESTRATOR_SECRET = local.orchestrator_secret_value_from
     } : {},
+    local.telemetry_secret_env,
     local.is_byoc ? {} : {
       LANGSMITH_ENDPOINT = "${one(data.aws_secretsmanager_secret.langsmith[*].arn)}:ENDPOINT::"
       LANGSMITH_PROJECT  = "${one(data.aws_secretsmanager_secret.langsmith[*].arn)}:PROJECT::"
@@ -72,6 +73,7 @@ module "lambdas" {
   reactive_lambda_memory_mb = var.reactive_lambda_memory_mb
   llm_model_env             = local.llm_model_env
   braintrust_env            = local.braintrust_lambda_env
+  telemetry_env             = local.telemetry_env
   arn_prefix                = local.arn_prefix
   ssm_path                  = local.ssm_path
   task_role_arn             = aws_iam_role.task.arn
@@ -130,6 +132,7 @@ module "scheduled_lambdas" {
   memory_mb                  = var.scheduled_lambda_memory_mb
   llm_model_env              = local.llm_model_env
   braintrust_env             = local.braintrust_lambda_env
+  telemetry_env              = local.telemetry_env
   lambda_queue_url           = aws_sqs_queue.lambda.url
   log_clustering_sidecar_url = local.log_clustering_sidecar_url
   cloudwatch_mcp_url         = local.cloudwatch_mcp_url

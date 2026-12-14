@@ -130,3 +130,9 @@ variable "braintrust_env" {
   type        = map(string)
   default     = {}
 }
+
+variable "telemetry_env" {
+  description = "TELEMETRY_DESTINATIONS, computed once by the parent. Empty sends telemetry nowhere."
+  type        = map(string)
+  default     = {}
+}
