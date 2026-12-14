@@ -102,6 +102,9 @@ resource "terraform_data" "convert_old_flows" {
   }
 
   # After the new dashboard serves: its start stores the workflow templates that the
-  # conversion writes into.
+  # conversion writes into, and a start at the same time as the conversion makes the conversion
+  # fail on a duplicate name. reactive_deploy waits for services-stable, and with the default
+  # minimum healthy percent of 100 the old task stops only after the new one passes the health
+  # check of the load balancer, which /health answers only after the start.
   depends_on = [terraform_data.reactive_deploy]
 }

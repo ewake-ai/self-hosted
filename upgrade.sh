@@ -262,7 +262,7 @@ streams=$(aws logs describe-log-streams --log-group-name "$log_group" \
 if [ -n "$streams" ] && [ "$streams" != "None" ]; then
   say "Result of the conversion of the old flows"
   aws logs filter-log-events --log-group-name "$log_group" --log-stream-name-prefix one-time \
-    --filter-pattern '?"Old flows converted" ?"not carried over" ?"Workflow schedules replaced" ?"Failed"' \
+    --filter-pattern '?"Old flows converted" ?"not carried over" ?"Workflow schedules replaced" ?"Feedback votes" ?"Failed"' \
     --query 'events[].message' --output text 2>/dev/null | tr '\t' '\n' || true
   echo
   echo "Each \"Old flow setting not carried over\" line is a setting that the On-call setup cannot hold."
