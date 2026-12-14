@@ -62,12 +62,15 @@ resource "aws_lambda_invocation" "rds_master" {
 }
 
 # Read for the length of one plan or apply and stored nowhere.
+#
+# The ARN comes from the result of the invocation, not from the secret. Terraform opens an
+# ephemeral resource during the plan as soon as its arguments are known. With the ARN of the
+# secret, a plan after a first apply that failed before the invocation would open an empty
+# secret and fail, and every later plan with it.
 ephemeral "aws_secretsmanager_secret_version" "rds_master" {
   count = local.byo_database ? 0 : 1
 
-  secret_id = aws_secretsmanager_secret.rds_master[0].arn
-
-  depends_on = [aws_lambda_invocation.rds_master]
+  secret_id = jsondecode(aws_lambda_invocation.rds_master[0].result).secrets[0].arn
 }
 
 resource "random_id" "final_snapshot" {
