@@ -61,7 +61,7 @@ to before you apply. If you do not want the new metric, remove its group from
 
 ## From a release before ewake-v1.0.0
 
-This is the whole path from a release such as `ewake-v0.273.5` to `ewake-v1.3.0`.
+This is the whole path from a release such as `ewake-v0.273.5` to `ewake-v1.6.0`.
 `./upgrade.sh` does the applies. You do the checks before it and after it.
 
 ### Before the upgrade
@@ -83,21 +83,23 @@ This is the whole path from a release such as `ewake-v0.273.5` to `ewake-v1.3.0`
    after that apply.
 5. **Choose a quiet time.** The migrations rename columns while the old dashboard
    still runs, so some of its requests fail until the new one takes over.
+6. **No Kubernetes integration is left**, if you move to `ewake-v1.6.0` or later.
+   "ewake-v1.6.0: a Kubernetes integration must move first" below says how to check.
 
 ### The upgrade
 
 ```sh
-./upgrade.sh ewake-v1.3.0
+./upgrade.sh ewake-v1.6.0
 ```
 
 The script takes a snapshot of the database, then applies `ewake-v1.1.0`, then
-`ewake-v1.3.0`. It shows the summary of each plan and asks you to confirm each apply.
+`ewake-v1.6.0`. It shows the summary of each plan and asks you to confirm each apply.
 README → "Updating" has its options.
 
 - The start of `ewake-v1.1.0` converts data that a later release no longer converts.
   It gives a title to each old run, and it renames the old run ids in the knowledge
   graph. The script reads the log of that start, and it does not go on to
-  `ewake-v1.3.0` if a conversion failed.
+  `ewake-v1.6.0` if a conversion failed.
 - The first apply also runs the one-time steps (README → "One-time steps").
   `old-flows` converts your alert agents, routines and incident flows to the On-call
   setup. `feedback-votes` writes the old thumb clicks as votes.
@@ -144,10 +146,11 @@ stays beside the script after a run that stopped. `.gitignore` names these files
 
 The script needs your variables file and your state on one machine. If a pipeline
 runs your `terraform apply`, do the same steps as two applies of this version of the
-repository:
+repository. Run `terraform init -upgrade` before the first plan: this version needs
+the AWS provider 5.95 or later.
 
 1. Take a snapshot of the database.
-2. Apply with `app_image_tag = "ewake-v1.1.0"`. Do not go directly to `ewake-v1.3.0`.
+2. Apply with `app_image_tag = "ewake-v1.1.0"`. Do not go directly to a later release.
    On `ewake-v0.273.5` the plan refuses the current tag, because that release has no
    sidecar images, so the first apply sets this version of the repository and
    `ewake-v1.1.0` together.
@@ -162,7 +165,7 @@ repository:
    ```
 
    If it prints a line, restart the dashboard service and check again. Do not go on
-   while a line comes back: `ewake-v1.3.0` cannot do these conversions.
+   while a line comes back: a later release cannot do these conversions.
 
 4. Read the losses of the conversion, and set them again in the dashboard:
 
@@ -173,7 +176,7 @@ repository:
      --filter-pattern '"not carried over"' --query 'events[].message' --output text
    ```
 
-5. Apply with `app_image_tag = "ewake-v1.3.0"`.
+5. Apply with `app_image_tag = "ewake-v1.6.0"`.
 6. Do the checks of "After the upgrade".
 
 ### If you converted the old flows by hand
@@ -183,6 +186,21 @@ The apply runs the conversion once for each deployment. If you ran
 alert trigger, a second run adds the first form of that trigger again. Set
 `one_time_steps_done = ["old-flows"]` in your variables file, so that the apply does
 not run the step.
+
+## ewake-v1.6.0: a Kubernetes integration must move first
+
+Applies only to a deployment that connected a Kubernetes cluster under Integrations.
+No change in this repository.
+
+From `ewake-v1.6.0`, a cluster connects as a Custom MCP server, and the application
+has no Kubernetes integration type. A migration of that release stops when a
+Kubernetes integration is left. The apply then stops at the database migration,
+before the dashboard changes release. The log of the migrate task has the line
+`Kubernetes integration rows were not moved`.
+
+Before you move to `ewake-v1.6.0` or later, open Integrations in the dashboard. If it
+shows a Kubernetes cluster, contact Ewake before the upgrade: `ewake-v1.5.0` has the
+script that moves it. If it shows none, there is nothing to do.
 
 ## One list of email domains: allowed_domains
 

@@ -1063,7 +1063,7 @@ repository tag that the release notes name, and run the upgrade script with the
 release you want, with the AWS credentials of your `terraform apply`:
 
 ```sh
-./upgrade.sh ewake-v1.3.0
+./upgrade.sh ewake-v1.6.0
 ```
 
 The script:
